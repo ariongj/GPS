@@ -23,7 +23,7 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir _site
-          cp index.html _site/
+          cp index.html og.png _site/
           touch _site/.nojekyll
           cd _site
           git init -q -b gh-pages
