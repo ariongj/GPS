@@ -16,8 +16,17 @@ A ready-to-brand website for a company that sells vehicle tracking. It is one se
 | Albanian text | the `SQ` and `DYN.sq` lists; each `SQ` key must match the English text exactly |
 | Link preview | `og.png`, and the `og:image` address in the head |
 
+## Showing it to a buyer
+
+Near the end of the page, "Your name. Your colour." rebrands the whole site live and copies a link that opens it that way. You can also write the link yourself:
+
+`https://ariongj.github.io/GPS/?name=Dardania+Transport&color=0b7a4b&lang=sq`
+
+`color` is a six-digit hex colour, and `lang` is `en` or `sq`. Pale colours are darkened a little so text stays readable. The link changes only what that visitor sees.
+
 ## Before a real launch
 
+- Set `SITE.customise` to `false` to remove the rebranding section.
 - The demo request form checks the email address but sends nothing. Connect it in the `CTA form` part of the script.
 - Vehicles, prices, scores, specifications and service promises (trial, storage, data location) are examples. Replace them with real ones.
 - Remove the "Website concept" line in the footer.
