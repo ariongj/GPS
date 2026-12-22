@@ -27,14 +27,15 @@ A ready-to-brand website for a company that sells vehicle tracking. It is one se
 
 - **Live map:** six simulated vehicles drive around Prishtina. Select one and the map follows it. The list filters by moving and stopped.
 - **Features:** route replay, live alerts, geofence with adjustable size, driver scores, idle-time comparison, and data samples for REST, webhooks, CSV, MQTT, NMEA and email.
-- **Tracker:** an illustrated device with points to select, and key specifications.
+- **How GPS works:** a scroll story. Circles from three satellites close in on a van, the map drops to street level to show the 1.5 m accuracy to scale, then returns to the live fleet.
+- **Tracker:** a 3D device that comes apart into five layers as you scroll, with each layer explained. Drag to turn it.
 - **Phone app:** a mockup that shows the same live vehicles as the map.
 - **Pricing:** two plans and a fleet-size calculator.
 - **Also:** how it works, FAQ and a demo request form.
 - **Background:** turning globes, satellites and location pings that move with the scroll, plus a clickable route down the right edge on wide screens.
 - **Languages:** English and Albanian, with a switch in the header. Browsers set to Albanian open in Albanian.
 
-It works from 320 px phones to wide desktops, by keyboard, and with reduced motion.
+It works from 320 px phones to wide desktops, by keyboard, and with reduced motion. With reduced motion, or on very short screens, the scroll stories become a still picture with the full text beside it.
 
 ## Deploying
 
