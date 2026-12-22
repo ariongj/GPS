@@ -46,6 +46,10 @@ Near the end of the page, "Your name. Your colour." rebrands the whole site live
 
 It works from 320 px phones to wide desktops, by keyboard, and with reduced motion. With reduced motion, or on very short screens, the scroll stories become a still picture with the full text beside it.
 
+## Speed
+
+The city map, markers and globes are drawn once and reused. If a device stays under about 33 frames per second for a couple of seconds, the page switches itself to a lighter mode (fewer pixels, no blurred glass) until it is reloaded.
+
 ## Deploying
 
 Every push to `main` publishes the site through `.github/workflows/pages.yml`, which copies it to the `gh-pages` branch served by GitHub Pages. To host it elsewhere, upload `index.html` and `og.png`.

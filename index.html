@@ -125,13 +125,13 @@ p { margin: 0; }
 .lang button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
 .skip { position: absolute; left: 16px; top: -60px; z-index: 60; padding: .6rem 1rem; border-radius: 980px; background: var(--ink); color: #fff; }
 .skip:focus { top: 8px; }
-#gps-bg { position: fixed; top: 0; left: 0; z-index: 0; pointer-events: none; }
+#gps-bg { will-change: transform; position: fixed; top: 0; left: 0; z-index: 0; pointer-events: none; }
 main, footer { position: relative; z-index: 1; }
 main[id], section[id] { scroll-margin-top: 56px; }
 #locate, #tracker { scroll-margin-top: 0; }
 .rail { position: fixed; right: max(20px, env(safe-area-inset-right, 0px)); top: 20vh; bottom: 20vh; width: 16px; z-index: 40; }
 .rail-line { position: absolute; left: 7px; top: 0; bottom: 0; width: 2px; background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, .2) 0 4px, transparent 4px 9px); }
-.rail-done { position: absolute; left: 0; top: 0; width: 2px; height: 0; background: var(--blue); border-radius: 2px; }
+.rail-done { position: absolute; left: 0; top: 0; width: 2px; height: 100%; transform: scaleY(0); transform-origin: top; background: var(--blue); border-radius: 2px; }
 .rail .wp { position: absolute; left: 2px; width: 12px; height: 12px; margin-top: -6px; padding: 0; border-radius: 50%; background: #fff; border: 2px solid #C7C7CC; cursor: pointer; transition: border-color .3s, transform .2s; }
 .rail .wp:hover { transform: scale(1.25); }
 .rail .wp.passed { border-color: var(--blue); }
@@ -388,6 +388,13 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
 .faq summary::after { content: "+"; font-size: 1.6rem; font-weight: 300; color: var(--muted); transition: transform .3s; line-height: 1; }
 .faq details[open] summary::after { transform: rotate(45deg); }
 .faq details p { padding: 0 0 1.4rem; color: var(--muted); max-width: 44em; }
+
+/* ---------- Blurred glass is the costliest effect to scroll over: solid on phones and slow devices ---------- */
+@media (max-width: 760px) { .nav, .glass { backdrop-filter: none; -webkit-backdrop-filter: none; } .nav { background: rgba(255, 255, 255, .96); } .nav.over-dark { background: rgba(0, 0, 0, .94); } .glass { background: rgba(255, 255, 255, .95); } }
+.lite .nav, .lite .glass { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.lite .nav { background: rgba(255, 255, 255, .96); }
+.lite .nav.over-dark { background: rgba(0, 0, 0, .94); }
+.lite .glass { background: rgba(255, 255, 255, .95); }
 
 /* ---------- Make it yours ---------- */
 .yours { max-width: 640px; margin: 2.4rem auto 0; display: grid; gap: 1.3rem; justify-items: center; }
@@ -1059,6 +1066,26 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
   }
   $$('.lang').forEach((g2) => g2.addEventListener('click', (e) => { const b = e.target.closest('button[data-lang]'); if (b && b.dataset.lang !== lang) setLang(b.dataset.lang); }));
 
+  /* ---------- Drawing cost: reuse pictures instead of redrawing, and step down on slow devices ---------- */
+  let lite = false, artVersion = 0; // artVersion changes when fonts arrive, so cached text is redrawn
+  const liteHooks = [];
+  const pixels = (max) => Math.min(lite ? 1.25 : max, window.devicePixelRatio || 1);
+  const sprites = new Map();
+  // Draws a w x h picture centred on 0,0 once, then returns the stored copy.
+  function sprite(key, w, h, dpr, paint) {
+    key += `|${dpr}|${BLUE}|${artVersion}`;
+    let c = sprites.get(key);
+    if (!c) {
+      if (sprites.size > 160) sprites.clear();
+      c = document.createElement('canvas'); c.width = Math.ceil(w * dpr); c.height = Math.ceil(h * dpr);
+      const g = c.getContext('2d'); g.scale(dpr, dpr); g.translate(w / 2, h / 2); paint(g);
+      sprites.set(key, c);
+    }
+    return c;
+  }
+  const stamp = (g, c, w, h, x, y) => g.drawImage(c, x - w / 2, y - h / 2, w, h);
+  const setText = (el, v) => { if (el.textContent !== v) el.textContent = v; };
+
   /* ---------- Map palette ---------- */
   const COL = {
     land: '#F2F0EB', park: '#D3E9C6', parkLabel: '#4F8A3F', water: '#A9D2F2', minor: '#FFFFFF', minorEdge: '#E0DCD3',
@@ -1191,6 +1218,31 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
     }
     g.closePath();
   }
+  // The city is drawn into a slightly larger picture that follows the camera, and redrawn only when the view leaves it.
+  function makeCity() {
+    const c = document.createElement('canvas'), cg = c.getContext('2d');
+    let m = null, lastZ = 0;
+    return (g, dpr) => {
+      const sig = `${W}|${H}|${S}|${offX}|${dpr}|${lang}|${artVersion}`, sx = KM_W * S, sy = KM_H * S;
+      const settled = Math.abs(cam.z / (lastZ || 1) - 1) < 0.0008; lastZ = cam.z;
+      const place = () => {
+        const r = cam.z / m.z, x = W / 2 + offX + (m.x - cam.x) * sx * cam.z - (m.w / 2 + offX) * r, y = H / 2 + (m.y - cam.y) * sy * cam.z - (m.h / 2) * r;
+        return { r, x, y, ok: x <= 0.5 && y <= 0.5 && x + m.w * r >= W - 0.5 && y + m.h * r >= H - 0.5 };
+      };
+      let q = m && m.sig === sig ? place() : null;
+      if (!q || !q.ok || q.r > 1.3 || q.r < 0.8 || (settled && Math.abs(q.r - 1) > 0.002)) {
+        const pad = cam.z > 1.01 || Math.abs(cam.x - 0.5) + Math.abs(cam.y - 0.5) > 0.0005 ? 0.22 : 0;
+        const w = Math.ceil(W * (1 + 2 * pad)), h = Math.ceil(H * (1 + 2 * pad)), keep = [W, H];
+        m = { sig, x: cam.x, y: cam.y, z: cam.z, w: pad ? w : W, h: pad ? h : H };
+        const pw = Math.round(m.w * dpr), ph = Math.round(m.h * dpr);
+        if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
+        cg.setTransform(dpr, 0, 0, dpr, 0, 0);
+        W = m.w; H = m.h; drawBase(cg); [W, H] = keep;
+        q = place();
+      }
+      g.drawImage(c, q.x, q.y, m.w * q.r, m.h * q.r);
+    };
+  }
   function drawBase(g) {
     const Z = S * cam.z, zw = Math.min(1.7, Math.sqrt(cam.z));
     g.fillStyle = COL.land; g.fillRect(0, 0, W, H);
@@ -1227,7 +1279,7 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
   }
   function resize() {
     const r = canvas.parentElement.getBoundingClientRect();
-    W = Math.max(1, r.width); H = Math.max(1, r.height); DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = Math.max(1, r.width); H = Math.max(1, r.height); DPR = pixels(2);
     canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
     canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
     const sideVisible = W > 700;
@@ -1235,21 +1287,32 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
     offX = sideVisible ? 130 : 0;
     draw(performance.now());
   }
-  function pill(g, text, x, y, strong) {
-    g.font = `${strong ? 700 : 600} 11px -apple-system, "Inter Tight", sans-serif`;
-    const w = g.measureText(text).width + 14, h = 20;
-    g.save();
-    g.shadowColor = 'rgba(0,0,0,.18)'; g.shadowBlur = 6; g.shadowOffsetY = 1;
-    g.beginPath();
-    if (g.roundRect) g.roundRect(x - w / 2, y, w, h, 10); else g.rect(x - w / 2, y, w, h);
-    g.fillStyle = strong ? COL.ink : COL.white; g.fill();
-    g.restore();
-    g.fillStyle = strong ? COL.white : COL.ink; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(text, x, y + h / 2 + 0.5);
+  // White-ringed dot with a soft shadow
+  function marker(g, x, y, outer, inner, col, dpr) {
+    const n = outer * 2 + 16;
+    stamp(g, sprite(`dot${outer}|${inner}|${col}`, n, n, dpr, (q) => {
+      q.save(); q.shadowColor = 'rgba(0,0,0,.28)'; q.shadowBlur = 6 * dpr; q.shadowOffsetY = dpr;
+      q.beginPath(); q.arc(0, 0, outer, 0, TAU); q.fillStyle = COL.white; q.fill(); q.restore();
+      q.beginPath(); q.arc(0, 0, inner, 0, TAU); q.fillStyle = col; q.fill();
+    }), n, n, x, y);
   }
+  const widths = new Map();
+  function pill(g, text, x, y, strong, dpr = DPR) {
+    const font = `${strong ? 700 : 600} 11px -apple-system, "Inter Tight", sans-serif`, id = `${text}|${strong}|${artVersion}`, h = 20;
+    let w = widths.get(id);
+    if (!w) { g.save(); g.font = font; w = Math.ceil(g.measureText(text).width) + 14; g.restore(); widths.set(id, w); }
+    stamp(g, sprite('pill' + id, w + 16, h + 16, dpr, (q) => {
+      q.save(); q.shadowColor = 'rgba(0,0,0,.18)'; q.shadowBlur = 6 * dpr; q.shadowOffsetY = dpr;
+      q.beginPath();
+      if (q.roundRect) q.roundRect(-w / 2, -h / 2, w, h, 10); else q.rect(-w / 2, -h / 2, w, h);
+      q.fillStyle = strong ? COL.ink : COL.white; q.fill(); q.restore();
+      q.font = font; q.fillStyle = strong ? COL.white : COL.ink; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(text, 0, 0.5);
+    }), w + 16, h + 16, x, y + h / 2);
+  }
+  const heroCity = makeCity();
   function draw(now) {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    drawBase(ctx);
+    heroCity(ctx, DPR);
     const tr = selected.trail;
     if (tr.length > 1) {
       ctx.lineCap = 'butt';
@@ -1271,16 +1334,13 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
         ctx.fillStyle = `rgba(${BLUE},${0.22 * (1 - t)})`; ctx.fill();
       }
       if (v.state === 'moving') {
-        const g = ctx.createRadialGradient(x, y, 0, x, y, 34);
-        g.addColorStop(0, `rgba(${BLUE},.35)`); g.addColorStop(1, `rgba(${BLUE},0)`);
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, 34, v.heading - Math.PI / 2 - 0.45, v.heading - Math.PI / 2 + 0.45); ctx.closePath();
-        ctx.fillStyle = g; ctx.fill();
+        const beam = sprite('beam', 70, 70, DPR, (g) => {
+          const f = g.createRadialGradient(0, 0, 0, 0, 0, 34); f.addColorStop(0, `rgba(${BLUE},.35)`); f.addColorStop(1, `rgba(${BLUE},0)`);
+          g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 34, -Math.PI / 2 - 0.45, -Math.PI / 2 + 0.45); g.closePath(); g.fillStyle = f; g.fill();
+        });
+        ctx.save(); ctx.translate(x, y); ctx.rotate(v.heading); stamp(ctx, beam, 70, 70, 0, 0); ctx.restore();
       }
-      ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,.28)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 1;
-      ctx.beginPath(); ctx.arc(x, y, sel ? 10 : 8, 0, TAU); ctx.fillStyle = COL.white; ctx.fill();
-      ctx.restore();
-      ctx.beginPath(); ctx.arc(x, y, sel ? 7 : 5.5, 0, TAU); ctx.fillStyle = col; ctx.fill();
+      marker(ctx, x, y, sel ? 10 : 8, sel ? 7 : 5.5, col, DPR);
       pill(ctx, vname(v), x, y + (sel ? 16 : 13), sel);
       ctx.globalAlpha = 1;
     }
@@ -1326,10 +1386,10 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
       for (const list of [vlist, plist]) {
         const li = list.children[i];
         li.hidden = !ok;
-        li.querySelector('.vname').textContent = vname(v);
+        setText(li.querySelector('.vname'), vname(v));
         li.querySelector('.vicon').classList.toggle('stopped', v.state === 'stopped');
-        li.querySelector('.vsub').textContent = list === vlist ? short(v) : `${v.driver} · ${short(v)}`;
-        li.querySelector('.vmeta').textContent = list === vlist ? '' : `${Math.round(v.today)} km`;
+        setText(li.querySelector('.vsub'), list === vlist ? short(v) : `${v.driver} · ${short(v)}`);
+        setText(li.querySelector('.vmeta'), list === vlist ? '' : `${Math.round(v.today)} km`);
       }
       for (const list of [vlist, plist]) list.children[i].querySelector('button').setAttribute('aria-current', String(v === selected));
     });
@@ -1337,7 +1397,7 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
     const moving = FLEET.filter((v) => v.state === 'moving').length;
     $('#side-count').textContent = D().count(FLEET.length, moving);
     const v = selected;
-    $('#c-icon').innerHTML = ICONS[v.kind];
+    if ($('#c-icon').dataset.k !== v.kind) { $('#c-icon').innerHTML = ICONS[v.kind]; $('#c-icon').dataset.k = v.kind; }
     $('#c-icon').classList.toggle('stopped', v.state === 'stopped');
     $('#c-name').textContent = `${vname(v)} · ${v.driver}`;
     $('#c-status').textContent = status(v);
@@ -1567,6 +1627,7 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
       return { x: (ax + 2 * k * dx - vx) / KM_W, y: (ay + 2 * k * dy - vy) / KM_H };
     })();
     let w = 1, h = 1, dpr = 1, t = 0, chipT = 0;
+    const paintCity = makeCity();
     // Borrow the main map renderer with its own camera.
     function city(c, fn) {
       const keep = [W, H, S, offX, cam.x, cam.y, cam.z];
@@ -1575,26 +1636,25 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
       [W, H, S, offX, cam.x, cam.y, cam.z] = keep;
     }
     function dot(x, y, r, a = 1) {
-      g.globalAlpha = a;
-      g.beginPath(); g.arc(x, y, r + 3, 0, TAU); g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.28)'; g.shadowBlur = 7; g.fill(); g.shadowBlur = 0;
-      g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = COL.blue; g.fill();
-      g.globalAlpha = 1;
+      g.globalAlpha = a; marker(g, x, y, Math.round(r) + 3, Math.round(r), COL.blue, dpr); g.globalAlpha = 1;
     }
     function satellite(x, y, a) {
-      g.save(); g.globalAlpha = a; g.translate(x, y); g.rotate(-0.5);
-      g.shadowColor = 'rgba(0,0,0,.25)'; g.shadowBlur = 10; g.shadowOffsetY = 4;
-      g.fillStyle = COL.blue; g.fillRect(-30, -7, 19, 14); g.fillRect(11, -7, 19, 14);
-      g.fillStyle = COL.ink; g.beginPath(); if (g.roundRect) g.roundRect(-9, -11, 18, 22, 4); else g.rect(-9, -11, 18, 22); g.fill();
-      g.shadowColor = 'transparent';
-      g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1; g.beginPath(); for (const x0 of [-30, 11]) { g.moveTo(x0 + 9.5, -7); g.lineTo(x0 + 9.5, 7); g.moveTo(x0, 0); g.lineTo(x0 + 19, 0); } g.stroke();
-      g.fillStyle = '#FF9F0A'; g.beginPath(); g.arc(0, 0, 3, 0, TAU); g.fill();
-      g.restore();
+      const c = sprite('sat', 92, 72, dpr, (q) => {
+        q.rotate(-0.5); q.shadowColor = 'rgba(0,0,0,.25)'; q.shadowBlur = 10 * dpr; q.shadowOffsetY = 4 * dpr;
+        q.fillStyle = COL.blue; q.fillRect(-30, -7, 19, 14); q.fillRect(11, -7, 19, 14);
+        q.fillStyle = COL.ink; q.beginPath(); if (q.roundRect) q.roundRect(-9, -11, 18, 22, 4); else q.rect(-9, -11, 18, 22); q.fill();
+        q.shadowColor = 'transparent';
+        q.strokeStyle = 'rgba(255,255,255,.55)'; q.lineWidth = 1; q.beginPath(); for (const x0 of [-30, 11]) { q.moveTo(x0 + 9.5, -7); q.lineTo(x0 + 9.5, 7); q.moveTo(x0, 0); q.lineTo(x0 + 19, 0); } q.stroke();
+        q.fillStyle = '#FF9F0A'; q.beginPath(); q.arc(0, 0, 3, 0, TAU); q.fill();
+      });
+      g.globalAlpha = a; stamp(g, c, 92, 72, x, y); g.globalAlpha = 1;
     }
     // Street level, drawn to scale in metres so the 1.5 m circle is honest next to the van.
     function street(a) {
       const m = Math.min(w, h) / 14;
-      g.save(); g.globalAlpha = a; g.fillStyle = '#E9E6DF'; g.fillRect(0, 0, w, h);
-      g.translate(w / 2, h / 2); g.scale(m, m); g.rotate(angle);
+      const still = sprite(`street${w}x${h}`, w, h, dpr, (g) => {
+      g.fillStyle = '#E9E6DF'; g.fillRect(-w / 2, -h / 2, w, h);
+      g.scale(m, m); g.rotate(angle);
       g.fillStyle = '#D3E9C6'; g.fillRect(-60, -60, 120, 52); for (const [x, y, q] of [[-8, -10.2, 1.5], [-3.4, -9.9, 1.2], [1.6, -10.3, 1.6], [7, -9.8, 1.3], [-13, -9.9, 1.3], [12, -10.2, 1.5]]) { g.fillStyle = '#A9CF95'; g.beginPath(); g.arc(x, y, q, 0, TAU); g.fill(); g.fillStyle = '#BADBA8'; g.beginPath(); g.arc(x - 0.25, y - 0.25, q * 0.66, 0, TAU); g.fill(); }
       g.fillStyle = '#DAD6CD'; for (const [x, l] of [[-34, 15], [-16, 11], [-2, 16], [17, 12]]) { g.beginPath(); if (g.roundRect) g.roundRect(x, 8.6, l, 26, 0.5); else g.rect(x, 8.6, l, 26); g.fill(); }
       g.fillStyle = '#F6F4EF'; g.fillRect(-60, -7, 120, 14);
@@ -1602,15 +1662,17 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
       g.strokeStyle = '#D7D2C7'; g.lineWidth = 0.08; g.strokeRect(-61, -4.6, 122, 9.2);
       g.setLineDash([2, 2]); g.lineDashOffset = 0; g.strokeStyle = '#fff'; g.lineWidth = 0.16; g.beginPath(); g.moveTo(-60, -2.2); g.lineTo(60, -2.2); g.stroke(); g.setLineDash([]);
       const box = (x, y, l, wd, r, c) => { g.fillStyle = c; g.beginPath(); if (g.roundRect) g.roundRect(x, y, l, wd, r); else g.rect(x, y, l, wd); g.fill(); };
-      g.shadowColor = 'rgba(0,0,0,.3)'; g.shadowBlur = 16; g.shadowOffsetY = 5;
+      g.shadowColor = 'rgba(0,0,0,.3)'; g.shadowBlur = 16 * dpr; g.shadowOffsetY = 5 * dpr;
       box(-2.95, -1, 5.9, 2, 0.42, '#FBFBFD'); g.shadowColor = 'transparent';
       box(1.05, -0.84, 0.85, 1.68, 0.2, '#3B434C'); box(-2.75, -0.84, 3.5, 1.68, 0.16, '#EEF0F3'); box(1.98, -0.8, 0.72, 1.6, 0.2, '#F1F2F5'); box(1.3, -1.2, 0.3, 0.2, 0.06, '#3B434C'); box(1.3, 1, 0.3, 0.2, 0.06, '#3B434C'); box(2.72, -0.86, 0.18, 0.42, 0.08, '#FFC44D'); box(2.72, 0.44, 0.18, 0.42, 0.08, '#FFC44D');
+      });
+      g.save(); g.globalAlpha = a; g.drawImage(still, 0, 0, w, h); g.translate(w / 2, h / 2); g.scale(m, m); g.rotate(angle);
       const breathe = reduceMotion ? 0 : 0.5 + 0.5 * Math.sin(t * 2.4);
       g.beginPath(); g.arc(0, 0, 1.5, 0, TAU); g.fillStyle = `rgba(${BLUE},${0.2 + 0.1 * breathe})`; g.fill(); g.strokeStyle = COL.blue; g.lineWidth = 0.09; g.stroke();
       g.rotate(-angle);
       g.beginPath(); g.moveTo(0, 0); g.lineTo(1.5, 0); g.stroke();
       g.restore();
-      g.save(); g.globalAlpha = a; dot(w / 2, h / 2, 7, a); g.globalAlpha = a; pill(g, '1.5 m', w / 2 + m * 1.5 + 30, h / 2 - 10, true); g.restore();
+      g.save(); g.globalAlpha = a; dot(w / 2, h / 2, 7, a); g.globalAlpha = a; pill(g, '1.5 m', w / 2 + m * 1.5 + 30, h / 2 - 10, true, dpr); g.restore();
     }
     function draw(s, dt, still) {
       t += dt;
@@ -1619,7 +1681,7 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
       const c = { x: mix(0.5, van.x, ease(k)), y: mix(0.5, van.y, ease(k)), z };
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (near < 1) city(c, () => {
-        drawBase(g);
+        paintCity(g, dpr);
         const Z = S * cam.z, rings = 1 - span(s, 3.0, 3.3) * (still ? 0 : 1), live = still ? 0 : span(s, 4.25, 4.55);
         if (rings > 0) {
           g.fillStyle = `rgba(255,255,255,${0.34 * rings})`; g.fillRect(0, 0, w, h);
@@ -1634,19 +1696,19 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
           });
           RANGES.forEach((q, i) => { const a = (i ? span(s, i, i + 0.25) : 1) * rings; if (a) { const [x, y] = P(q.x, q.y); satellite(x, y - (reduceMotion ? 0 : 3 * Math.sin(t * 1.3 + i * 2)), a); } });
           const two = span(s, 1.45, 1.7), third = span(s, 2.45, 2.7), [ox, oy] = P(other.x, other.y);
-          if (two * (1 - third) > 0.01) { dot(ox, oy, 7, two * (1 - third) * rings); pill(g, '?', ox, oy + 16, false); }
+          if (two * (1 - third) > 0.01) { dot(ox, oy, 7, two * (1 - third) * rings); pill(g, '?', ox, oy + 16, false, dpr); }
         }
         const [vx, vy] = P(van.x, van.y), seen = span(s, 1.45, 1.7) * (1 - live);
         if (seen > 0.01) {
           const found = span(s, 2.45, 2.7);
           if (found) for (const f of [0, 0.5]) { const u = reduceMotion ? 0.4 + f : (t * 0.7 + f) % 1; g.beginPath(); g.arc(vx, vy, 10 + u * 34, 0, TAU); g.strokeStyle = `rgba(${BLUE},${0.7 * (1 - u) * found * seen})`; g.lineWidth = 2.5; g.stroke(); }
           dot(vx, vy, 7 + 3 * found, seen);
-          if (!found) pill(g, '?', vx, vy + 16, false); else if (z < 2) { g.globalAlpha = seen; pill(g, D().kind.Van, vx, vy + 19, true); g.globalAlpha = 1; }
+          if (!found) pill(g, '?', vx, vy + 16, false, dpr); else if (z < 2) { g.globalAlpha = seen; pill(g, D().kind.Van, vx, vy + 19, true, dpr); g.globalAlpha = 1; }
         }
         if (live) for (const v of FLEET) {
           const [x, y] = P(v.x, v.y);
           if (!reduceMotion) { const u = t % 1; g.beginPath(); g.arc(x, y, 8 + u * 24, 0, TAU); g.strokeStyle = `rgba(${BLUE},${0.55 * (1 - u) * live})`; g.lineWidth = 2; g.stroke(); }
-          dot(x, y, 7, live); g.globalAlpha = live; pill(g, vname(v), x, y + 14, v === FLEET[0]); g.globalAlpha = 1;
+          dot(x, y, 7, live); g.globalAlpha = live; pill(g, vname(v), x, y + 14, v === FLEET[0], dpr); g.globalAlpha = 1;
         }
       });
       if (near) street(near);
@@ -1658,12 +1720,14 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
       }
     }
     const scene = makeScene('#locate-scene', draw);
-    new ResizeObserver(() => {
-      const r = cv.parentElement; w = Math.max(1, r.clientWidth); h = Math.max(1, r.clientHeight); dpr = Math.min(2, window.devicePixelRatio || 1);
+    const size = () => {
+      const r = cv.parentElement; w = Math.max(1, r.clientWidth); h = Math.max(1, r.clientHeight); dpr = pixels(2);
       cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + 'px'; cv.style.height = h + 'px';
       scene.setMode();
-    }).observe(cv.parentElement);
+    };
+    new ResizeObserver(size).observe(cv.parentElement);
     langHooks.push(() => { chip.textContent = ''; });
+    liteHooks.push(size);
     return scene;
   })();
 
@@ -1842,10 +1906,10 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
       ['Munich', 'Mynih', 48.14, 11.58], ['Athens', 'Athinë', 37.98, 23.73], ['Prizren', 'Prizren', 42.21, 20.74], ['Sofia', 'Sofje', 42.70, 23.32],
     ];
     const ROW = 900, PAR = 0.42; // globes sit every 900 px of parallax space and scroll at 42% of page speed
-    let W = 1, H = 1, DPR = 1, t = 0, pings = [], nextPing = 0, cityIdx = 0, scrollSpin = 0, lastY = scrollY;
+    let W = 1, H = 1, DPR = 1, t = 0, pings = [], nextPing = 0, cityIdx = 0, scrollSpin = 0, lastY = scrollY, drawnY = scrollY, slid = 0;
     const hash = (k, n) => { const v = Math.sin(k * 127.1 + n * 311.7) * 43758.5453; return v - Math.floor(v); };
     function resize() {
-      W = innerWidth; H = innerHeight; DPR = Math.min(2, window.devicePixelRatio || 1);
+      W = innerWidth; H = innerHeight; DPR = pixels(W < 760 ? 1 : 1.5);
       cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
       cv.style.width = W + 'px'; cv.style.height = H + 'px';
     }
@@ -1885,29 +1949,24 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
         return;
       }
     }
+    // Outline, latitude lines and dot pattern never change, so one picture serves every globe.
+    const GR = 300, globePicture = (dpr) => sprite('globe', GR * 2 + 4, GR * 2 + 4, dpr, (q) => {
+      q.lineWidth = 1; q.strokeStyle = `rgba(${BLUE},.22)`; q.beginPath(); q.arc(0, 0, GR, 0, TAU); q.stroke();
+      q.strokeStyle = `rgba(${BLUE},.13)`;
+      for (let k = -3; k <= 3; k++) { const yy = (k / 4) * GR, half = Math.sqrt(GR * GR - yy * yy); q.beginPath(); q.ellipse(0, yy, half, half * 0.12, 0, 0, TAU); q.stroke(); }
+      q.fillStyle = `rgba(${BLUE},.16)`;
+      const gap = W < 760 ? 30 : 15;
+      for (let yy = -GR; yy < GR; yy += gap) for (let xx = -GR; xx < GR; xx += gap) if (xx * xx + yy * yy < GR * GR * 0.92) q.fillRect(xx - 1, yy - 1, 2, 2);
+    });
     function drawGlobe(gl) {
-      const spin = t * gl.spin + scrollSpin * (gl.key % 2 ? -1 : 1);
-      g.save();
+      const spin = t * gl.spin + scrollSpin * (gl.key % 2 ? -1 : 1), d = (GR * 2 + 4) * gl.R / GR;
+      stamp(g, globePicture(DPR), d, d, gl.x, gl.y);
       g.lineWidth = 1;
-      g.strokeStyle = `rgba(${BLUE},.22)`;
-      g.beginPath(); g.arc(gl.x, gl.y, gl.R, 0, TAU); g.stroke();
-      g.beginPath(); g.arc(gl.x, gl.y, gl.R, 0, TAU); g.clip();
-      g.strokeStyle = `rgba(${BLUE},.13)`;
-      for (let k = -3; k <= 3; k++) {
-        const yy = gl.y + (k / 4) * gl.R, half = Math.sqrt(Math.max(0, gl.R * gl.R - (yy - gl.y) ** 2));
-        g.beginPath(); g.ellipse(gl.x, yy, half, half * 0.12, 0, 0, TAU); g.stroke();
-      }
       for (let k = 0; k < 6; k++) {
         const ph = (k / 6) * Math.PI + spin;
         g.strokeStyle = `rgba(${BLUE},${0.07 + 0.12 * Math.abs(Math.sin(ph))})`;
         g.beginPath(); g.ellipse(gl.x, gl.y, Math.max(0.5, Math.abs(Math.cos(ph)) * gl.R), gl.R, 0, 0, TAU); g.stroke();
       }
-      g.fillStyle = `rgba(${BLUE},.16)`;
-      for (let yy = gl.y - gl.R; yy < gl.y + gl.R; yy += 16) for (let xx = gl.x - gl.R; xx < gl.x + gl.R; xx += 16) {
-        const dx = xx - gl.x, dy = yy - gl.y;
-        if (dx * dx + dy * dy < gl.R * gl.R * 0.92) g.fillRect(xx - 1, yy - 1, 2, 2);
-      }
-      g.restore();
       for (const j of [0, 1]) {
         const s = sat(gl, j);
         g.save(); g.translate(gl.x, gl.y); g.rotate(s.rot);
@@ -1924,6 +1983,8 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
     }
     function frame(dt) {
       t += dt;
+      if (slid) { slid = 0; cv.style.transform = ''; }
+      drawnY = scrollY;
       const dy = scrollY - lastY; lastY = scrollY; scrollSpin += dy * 0.0025;
       g.setTransform(DPR, 0, 0, DPR, 0, 0);
       g.clearRect(0, 0, W, H);
@@ -1970,21 +2031,27 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
       g.globalCompositeOperation = 'destination-out';
       const c = colHalf(), lg = g.createLinearGradient(W / 2 - c * 1.05, 0, W / 2 + c * 1.05, 0);
       lg.addColorStop(0, 'rgba(0,0,0,0)'); lg.addColorStop(0.28, 'rgba(0,0,0,.92)'); lg.addColorStop(0.72, 'rgba(0,0,0,.92)'); lg.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = lg; g.fillRect(0, 0, W, H);
+      g.fillStyle = lg; g.fillRect(W / 2 - c * 1.05, 0, c * 2.1, H);
       g.restore();
     }
     resize();
     for (let i = 0; i < 4; i++) { t += 1.2; spawnPing(visibleGlobes()); }
     t += 0.4; frame(0);
     addEventListener('resize', () => { resize(); frame(0); });
+    liteHooks.push(resize);
     if (reduceMotion) { addEventListener('scroll', () => frame(0), { passive: true }); return; }
+    const covers = [$('#tracker'), ...$$('.band.grey')];
     let last = performance.now();
     (function loop(now) {
       requestAnimationFrame(loop);
-      // Every frame while scrolling, half rate when the page is still: the motion is slow and this keeps older machines smooth.
-      if (scrollY === lastY && now - last < 30) return;
-      const cover = $('#tracker').getBoundingClientRect(); // fully hidden behind the black section
-      if (cover.top <= 0 && cover.bottom >= H) { last = now; return; }
+      // Repaint only now and then; between repaints slide the finished picture along with the scroll, which is nearly free.
+      const slide = (drawnY - scrollY) * PAR;
+      if (now - last < (lite ? 80 : W < 760 ? 48 : 30) && Math.abs(slide) < 70) {
+        if (slide !== slid) { slid = slide; cv.style.transform = `translate3d(0,${slide.toFixed(1)}px,0)`; }
+        return;
+      }
+      // Nothing to paint while a section hides the layer: the black one, or on phones also the grey ones, where it is too faint to see.
+      if (covers.some((el, k) => { if (k && W >= 760) return false; const r = el.getBoundingClientRect(); return r.top <= 0 && r.bottom >= H; })) { last = now; return; }
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
       frame(dt);
     })(last);
@@ -1999,17 +2066,23 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
     let fr = WPS.map(() => 0);
     const maxScroll = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
     function measure() {
+      max = maxScroll(); tall = el.clientHeight; shown = tall > 0;
       fr = WPS.map(([id], i) => (i === 0 ? 0 : Math.min(1, Math.max(0, ($('#' + id).getBoundingClientRect().top + scrollY - 60) / maxScroll()))));
       btns.forEach((b, i) => { b.style.top = (fr[i] * 100) + '%'; });
-      update();
+      update(true);
     }
-    function update() {
-      const p = Math.min(1, Math.max(0, scrollY / maxScroll()));
-      car.style.top = (p * 100) + '%';
-      done.style.height = (p * 100) + '%';
+    let max = 1, tall = 1, shown = false, was = -1;
+    function update(force) {
+      if (!shown) return;
+      const p = clamp01(scrollY / max);
+      car.style.transform = `translateY(${(p * tall).toFixed(1)}px)`;
+      done.style.transform = `scaleY(${p.toFixed(4)})`;
       let cur = 0;
-      btns.forEach((b, i) => { const passed = p >= fr[i] - 0.003; b.classList.toggle('passed', passed); if (passed) cur = i; });
+      fr.forEach((f, i) => { if (p >= f - 0.003) cur = i; });
+      if (cur === was && force !== true) return;
+      was = cur;
       btns.forEach((b, i) => {
+        b.classList.toggle('passed', i <= cur);
         b.dataset.label = T(WPS[i][1]);
         b.setAttribute('aria-label', `${T('Go to')} ${T(WPS[i][1])}`);
         b.setAttribute('aria-current', String(i === cur));
@@ -2017,11 +2090,11 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
       label.textContent = T(WPS[cur][1]);
     }
     el.addEventListener('click', (e) => { const b = e.target.closest('.wp'); if (b) $('#' + b.dataset.id).scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' }); });
-    addEventListener('scroll', update, { passive: true });
+    addEventListener('scroll', () => update(), { passive: true });
     addEventListener('resize', measure);
     new ResizeObserver(measure).observe(document.body);
     measure();
-    return { update };
+    return { update: () => update(true) };
   })();
 
   const navEl = $('.nav'), darkEl = $('#tracker');
@@ -2051,8 +2124,14 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
     $('#clock').textContent = `${T('Live')} · ${hhmm(d)}`;
     $('#p-time').textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
   };
-  let last = performance.now(), acc = 0, noteAcc = 0, onScreen = true;
+  let last = performance.now(), acc = 0, noteAcc = 0, onScreen = true, slow = 0;
   function tick(now) {
+    // If frames stay slow for about two seconds, use fewer pixels and no blur from then on.
+    if (!lite && now > 2500) {
+      const ms = now - last;
+      if (ms < 400) slow = Math.max(0, slow + (ms > 30 ? ms : -ms));
+      if (slow > 2000) { lite = true; document.documentElement.classList.add('lite'); sprites.clear(); liteHooks.forEach((f) => f()); }
+    }
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     acc += dt; noteAcc += dt;
     if (!reduceMotion) FLEET.forEach((v) => step(v, dt));
@@ -2071,9 +2150,10 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
   warm = false;
   new ResizeObserver(resize).observe(canvas.parentElement);
   onView(canvas, (v) => { onScreen = v; }, 0);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => draw(performance.now()));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { artVersion++; draw(performance.now()); });
   resize(); renderLists(); clockText();
   langHooks.push(renderLists, renderNotes, clockText, rail.update, () => { $('#cta-msg').textContent = ''; draw(performance.now()); });
+  liteHooks.push(resize);
   setLang(lang);
   requestAnimationFrame(tick);
 })();
