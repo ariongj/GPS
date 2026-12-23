@@ -27,7 +27,7 @@ Near the end of the page, "Your name. Your colour." rebrands the whole site live
 ## Before a real launch
 
 - Set `SITE.customise` to `false` to remove the rebranding section.
-- The demo request form checks the email address but sends nothing. Connect it in the `CTA form` part of the script.
+- Turn on the demo request form: create a free access key at https://web3forms.com with the email that should receive requests, and paste it into `SITE.formKey`. The key is meant to be public; your address stays off the page. Until then the form checks the address and says nothing was sent. Each request includes the visitor's email and language, plus the fleet size and company name if they entered them.
 - Vehicles, prices, scores, specifications and service promises (trial, storage, data location) are examples. Replace them with real ones.
 - Remove the "Website concept" line in the footer.
 - Have a native speaker check the Albanian text.

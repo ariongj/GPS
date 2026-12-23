@@ -308,6 +308,8 @@ main[id], section[id] { scroll-margin-top: 56px; }
 .cta-form input { flex: 1; min-width: 0; padding: .85rem 1.2rem; border-radius: 980px; border: 1px solid var(--line); background: #fff; color: var(--ink); font: inherit; font-size: 1rem; }
 .cta-form input:focus { border-color: var(--blue); outline: none; box-shadow: 0 0 0 4px rgba(var(--blue-rgb), .18); }
 .cta-msg { min-height: 1.5em; margin-top: 1rem; font-size: .92rem; color: var(--muted); }
+.cta-note { font-size: .82rem; color: var(--muted); }
+.cta-form .btn:disabled { opacity: .6; cursor: default; }
 .cta-msg.ok { color: #1E8E3E; }
 .cta-msg.err { color: #D70015; }
 @media (max-width: 520px) { .cta-form { flex-direction: column; } }
@@ -862,9 +864,11 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
       <form class="cta-form" id="cta-form" novalidate>
         <label for="cta-email" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Work email</label>
         <input id="cta-email" type="email" placeholder="Work email" autocomplete="email" required>
+        <input type="checkbox" id="cta-trap" name="botcheck" tabindex="-1" autocomplete="off" aria-hidden="true" style="display:none">
         <button class="btn btn-blue" type="submit">Book a demo</button>
       </form>
       <p class="cta-msg" id="cta-msg" role="status"></p>
+      <p class="cta-note" id="cta-note" hidden>We use your email only to answer this request.</p>
     </div>
   </section>
 </main>
@@ -892,6 +896,8 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
     monthly: 9,          // plan price per vehicle per month
     tracker: 89,         // one-off price per tracker
     currency: 'EUR',
+    formKey: '',         // Web3Forms access key: demo requests go to the email it belongs to. Empty = nothing is sent
+    formUrl: 'https://api.web3forms.com/submit',
     customise: true,     // the "Your name. Your colour." section; set to false once the site belongs to one company
   };
   const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: SITE.currency, maximumFractionDigits: 0 });
@@ -982,7 +988,7 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
     "Yes. We send three trackers for a free 30-day trial. If it isn't right for you, send them back.": 'Po. Ju dërgojmë tri pajisje për një provë falas 30-ditore. Nëse nuk ju përshtatet, na i ktheni.',
     'See it with': 'Shiheni me', 'your own fleet.': 'flotën tuaj.',
     "Leave your email and we'll set up a free 30-day trial with three trackers.": 'Lini emailin tuaj dhe ne do t’ju përgatisim një provë falas 30-ditore me tri pajisje.',
-    'Work email': 'Emaili i punës', 'Product': 'Produkti', 'Mobile app': 'Aplikacioni mobil', 'Get started': 'Fillimi',
+    'Work email': 'Emaili i punës', 'We use your email only to answer this request.': 'E përdorim emailin tuaj vetëm për t’iu përgjigjur kësaj kërkese.', 'Product': 'Produkti', 'Mobile app': 'Aplikacioni mobil', 'Get started': 'Fillimi',
     'Live vehicle tracking for businesses with vans, trucks and cars.': 'Gjurmim i drejtpërdrejtë i automjeteve për biznese me furgonë, kamionë dhe vetura.',
     'Website concept. Vehicles, prices, scores and specifications are examples.': 'Koncept uebfaqeje. Automjetet, çmimet, vlerësimet dhe specifikimet janë shembuj.',
     'Live fleet tracking': 'Gjurmim i drejtpërdrejtë i flotës', 'The tracker': 'Pajisja', 'Skip to content': 'Kalo te përmbajtja', 'Menu': 'Menyja',
@@ -1018,6 +1024,7 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
       days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], dayShort: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
       idleCap: (a) => `Average ${a} idle minutes per vehicle per day. Example data.`, idleAria: (d, v) => `${d}: ${v} idle minutes`,
       emailErr: 'Enter a work email, like name@company.com.', emailOk: (e) => `Thanks. We'd reply to ${e} within a day. This is a demo page, so nothing was sent.`,
+      sending: 'Sending…', sent: (e) => `Thanks. Your request is in, and we'll reply to ${e}.`, sendErr: "That didn't go through. Check your connection and try again.",
       N: 'N', E: 'E',
     },
     sq: {
@@ -1035,6 +1042,7 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
       days: ['E hënë', 'E martë', 'E mërkurë', 'E enjte', 'E premte', 'E shtunë', 'E diel'], dayShort: ['Hë', 'Ma', 'Më', 'En', 'Pr', 'Sh', 'Di'],
       idleCap: (a) => `Mesatarisht ${a} minuta në ralanti për automjet në ditë. Të dhëna shembull.`, idleAria: (d, v) => `${d}: ${v} minuta në ralanti`,
       emailErr: 'Shkruani emailin e punës, p.sh. emri@kompania.com.', emailOk: (e) => `Faleminderit. Do t’i përgjigjeshim ${e} brenda një dite. Kjo është faqe demo, prandaj asgjë nuk u dërgua.`,
+      sending: 'Duke dërguar…', sent: (e) => `Faleminderit. Kërkesa juaj u dërgua dhe do t’ju përgjigjemi në ${e}.`, sendErr: 'Nuk u dërgua. Kontrolloni internetin dhe provoni përsëri.',
       N: 'V', E: 'L',
     },
   };
@@ -2110,12 +2118,29 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.classList.contains('open')) { setMenu(false); menuBtn.focus(); } });
 
   /* ---------- CTA form ---------- */
-  $('#cta-form').addEventListener('submit', (e) => {
+  $('#cta-note').hidden = !SITE.formKey;
+  let picked = false; // only report a fleet size the visitor actually chose
+  $('#calc-n').addEventListener('input', () => { picked = true; });
+  $('#cta-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const email = $('#cta-email').value.trim(), msg = $('#cta-msg');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.className = 'cta-msg err'; msg.textContent = D().emailErr; $('#cta-email').focus(); return; }
-    msg.className = 'cta-msg ok';
-    msg.textContent = D().emailOk(email);
+    const say = (cls, text) => { msg.className = 'cta-msg ' + cls; msg.textContent = text; };
+    if (!SITE.formKey) { say('ok', D().emailOk(email)); return; }
+    if ($('#cta-trap').checked) { say('ok', D().sent(email)); return; } // hidden box: only bots tick it
+    const btn = $('#cta-form button'), stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
+    btn.disabled = true; say('', D().sending);
+    const data = { access_key: SITE.formKey, subject: `Demo request from ${email}`, from_name: SITE.name, email, replyto: email, language: lang === 'sq' ? 'Albanian' : 'English' };
+    if (picked) data.vehicles = $('#calc-n').value;
+    const company = ($('#yours-name') || {}).value;
+    if (company) data.company = company.trim();
+    try {
+      const res = await fetch(SITE.formUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data), signal: stop.signal });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok || out.success === false) throw new Error(out.message || res.status);
+      say('ok', D().sent(email)); $('#cta-email').value = '';
+    } catch (err) { say('err', D().sendErr); }
+    clearTimeout(timer); btn.disabled = false;
   });
 
   /* ---------- Loop ---------- */
