@@ -1,0 +1,2438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fleet GPS</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Your whole fleet on one live map, accurate to a metre and a half. Set up in an afternoon.">
+<meta name="theme-color" content="#FFFFFF">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ariongj.github.io/GPS/">
+<meta property="og:title" content="Every vehicle. Every second.">
+<meta property="og:description" content="Your whole fleet on one live map, accurate to a metre and a half. Set up in an afternoon.">
+<meta property="og:image" content="https://ariongj.github.io/GPS/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%231D1D1F'/%3E%3Ccircle cx='12' cy='12' r='5.6' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3Ccircle cx='12' cy='12' r='2.2' fill='%23FF9F0A'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: a clean, minimal product page. Centred statements over generous white space, alternating
+   white / light-grey / black bands, with the live map shown inside a studio display.
+   Deliberately a single light look with one black band, so colours are set explicitly.
+   To recolour the whole site, maps and charts included, change --blue-rgb. */
+:root {
+  --white: #FFFFFF;
+  --grey-bg: #F5F5F7;
+  --ink: #1D1D1F;
+  --muted: #6E6E73;
+  --faint: #86868B;
+  --line: #D2D2D7;
+  --blue-rgb: 0, 113, 227;
+  --blue: rgb(var(--blue-rgb));
+  --blue-strong: color-mix(in srgb, var(--blue) 86%, #000);
+  --blue-mid: color-mix(in srgb, var(--blue) 45%, #fff);
+  --blue-soft: color-mix(in srgb, var(--blue) 21%, #fff);
+  --blue-faint: color-mix(in srgb, var(--blue) 10%, #fff);
+  --link: color-mix(in srgb, var(--blue) 90%, #000);
+  --black: #000000;
+  --dark-ink: #F5F5F7;
+  --dark-muted: #A1A1A6;
+  --green: #34C759;
+  --orange: #FF9F0A;
+  --red: #FF3B30;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter Tight", "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--white);
+  color: var(--ink);
+  font: 400 17px/1.47 var(--font);
+  letter-spacing: -.012em;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; border-radius: 6px; }
+h1, h2, h3 { margin: 0; text-wrap: balance; font-weight: 700; }
+p { margin: 0; }
+.wrap {
+  max-width: 1120px;
+  margin-inline: auto;
+  padding-left: max(22px, env(safe-area-inset-left, 0px));
+  padding-right: max(22px, env(safe-area-inset-right, 0px));
+}
+.center { text-align: center; }
+.band { padding-block: clamp(5rem, 11vw, 8.5rem); }
+.band.grey { background: rgba(245, 245, 247, .86); }
+.eyebrow { font-size: clamp(1.05rem, 1.6vw, 1.3rem); font-weight: 600; color: var(--muted); margin-bottom: .6rem; letter-spacing: -.01em; }
+.h-xl { font-size: clamp(3rem, 8.4vw, 6rem); line-height: 1.02; letter-spacing: -.045em; }
+.h-lg { font-size: clamp(2.4rem, 5.6vw, 4rem); line-height: 1.05; letter-spacing: -.04em; }
+.h-md { font-size: clamp(1.6rem, 3vw, 2.1rem); line-height: 1.12; letter-spacing: -.028em; }
+.sub { font-size: clamp(1.15rem, 2vw, 1.5rem); line-height: 1.38; color: var(--muted); font-weight: 500; letter-spacing: -.02em; max-width: 34em; }
+.sub { text-wrap: balance; }
+.center .sub { margin-inline: auto; }
+.links { display: flex; justify-content: center; flex-wrap: wrap; gap: 1rem 2.2rem; margin-top: 1.6rem; font-size: clamp(1.05rem, 1.6vw, 1.2rem); }
+.links a::after { content: " ›"; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; border: 0; border-radius: 980px; padding: .75rem 1.4rem; font: 500 1.02rem/1 var(--font); letter-spacing: -.01em; cursor: pointer; text-decoration: none !important; }
+.btn-blue { background: var(--blue); color: #fff; }
+.btn-blue:hover { background: var(--blue-strong); }
+
+/* ---------- Nav ---------- */
+.nav {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 50;
+  background: rgba(255, 255, 255, .78);
+  backdrop-filter: saturate(1.8) blur(20px);
+  -webkit-backdrop-filter: saturate(1.8) blur(20px);
+  border-bottom: 1px solid rgba(0, 0, 0, .08);
+}
+.nav .wrap { display: flex; align-items: center; gap: 2rem; height: 52px; }
+.logo { display: inline-flex; align-items: center; gap: .5rem; color: var(--ink); font-weight: 600; font-size: 1.05rem; letter-spacing: -.02em; text-decoration: none !important; }
+.logo svg { width: 22px; height: 22px; }
+.nav-links { display: flex; gap: 1.9rem; margin-left: auto; font-size: .82rem; }
+.nav-links a { color: var(--ink); opacity: .82; }
+.nav-links a:hover { opacity: 1; text-decoration: none; }
+.nav .btn { padding: .45rem .95rem; font-size: .82rem; }
+.nav { transition: background .3s, border-color .3s; }
+.nav.over-dark { background: rgba(0, 0, 0, .72); border-bottom-color: rgba(255, 255, 255, .12); }
+.over-dark .logo, .over-dark .menu-btn { color: #fff; }
+.over-dark .lang { background: rgba(255, 255, 255, .18); }
+.over-dark .lang button[aria-pressed="false"] { color: #D2D2D7; }
+@media (min-width: 961px) { .over-dark .nav-links a { color: #fff; } }
+.nav .btn { white-space: nowrap; }
+.menu-btn { display: none; width: 40px; height: 40px; margin-right: -10px; padding: 0; border: 0; background: transparent; color: var(--ink); cursor: pointer; place-items: center; }
+.menu-btn svg { width: 20px; height: 20px; }
+@media (max-width: 960px) {
+  .nav .wrap { gap: .8rem; }
+  .lang { margin-left: auto; }
+  .menu-btn { display: grid; }
+  .nav-links { display: none; position: absolute; top: 100%; left: 0; right: 0; margin: 0; flex-direction: column; gap: 0; background: #fff; border-bottom: 1px solid var(--line); box-shadow: 0 24px 40px -24px rgba(0, 0, 0, .3);
+    padding: .5rem max(22px, env(safe-area-inset-right, 0px)) 1rem max(22px, env(safe-area-inset-left, 0px)); font-size: 1.15rem; }
+  .nav-links.open { display: flex; max-height: calc(100vh - 53px); max-height: calc(100dvh - 53px); overflow-y: auto; }
+  .nav-links a { padding: .85rem 0; opacity: 1; }
+  .nav-links a + a { border-top: 1px solid #E8E8ED; }
+}
+@media (max-width: 960px) and (max-height: 480px) { .nav-links { font-size: 1rem; } .nav-links a { padding: .6rem 0; } }
+@media (max-width: 480px) { .nav .btn { display: none; } }
+.lang { display: inline-grid; grid-template-columns: 1fr 1fr; background: rgba(118, 118, 128, .12); border-radius: 980px; padding: 2px; }
+.lang button { border: 0; background: transparent; border-radius: 980px; padding: .42rem .7rem; font: 600 .72rem/1 var(--font); letter-spacing: .02em; color: var(--muted); cursor: pointer; }
+.lang button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
+.skip { position: absolute; left: 16px; top: -60px; z-index: 60; padding: .6rem 1rem; border-radius: 980px; background: var(--ink); color: #fff; }
+.skip:focus { top: 8px; }
+#gps-bg { will-change: transform; position: fixed; top: 0; left: 0; z-index: 0; pointer-events: none; }
+main, footer { position: relative; z-index: 1; }
+main[id], section[id] { scroll-margin-top: 56px; }
+#locate, #tracker { scroll-margin-top: 0; }
+.rail { position: fixed; right: max(20px, env(safe-area-inset-right, 0px)); top: 20vh; bottom: 20vh; width: 16px; z-index: 40; }
+.rail-line { position: absolute; left: 7px; top: 0; bottom: 0; width: 2px; background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, .2) 0 4px, transparent 4px 9px); }
+.rail-done { position: absolute; left: 0; top: 0; width: 2px; height: 100%; transform: scaleY(0); transform-origin: top; background: var(--blue); border-radius: 2px; }
+.rail .wp { position: absolute; left: 2px; width: 12px; height: 12px; margin-top: -6px; padding: 0; border-radius: 50%; background: #fff; border: 2px solid #C7C7CC; cursor: pointer; transition: border-color .3s, transform .2s; }
+.rail .wp:hover { transform: scale(1.25); }
+.rail .wp.passed { border-color: var(--blue); }
+.rail .wp::after { content: attr(data-label); position: absolute; right: 22px; top: 50%; transform: translateY(-50%); white-space: nowrap; font: 600 .72rem/1 var(--font); color: var(--ink); background: rgba(255, 255, 255, .94); padding: .35rem .6rem; border-radius: 980px; box-shadow: 0 2px 8px rgba(0, 0, 0, .14); opacity: 0; pointer-events: none; transition: opacity .2s; }
+.rail .wp:hover::after, .rail .wp:focus-visible::after { opacity: 1; }
+.rail-car { position: absolute; left: -2px; width: 20px; height: 20px; margin-top: -10px; border-radius: 50%; background: var(--blue); border: 3px solid #fff; box-shadow: 0 0 0 5px rgba(var(--blue-rgb), .18), 0 2px 8px rgba(0, 0, 0, .25); pointer-events: none; z-index: 1; }
+.rail-car::before { content: ""; position: absolute; inset: -9px; border-radius: 50%; border: 2px solid rgba(var(--blue-rgb), .45); animation: railping 2s ease-out infinite; }
+@keyframes railping { from { transform: scale(.6); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+.rail-car span { position: absolute; right: 30px; top: 50%; transform: translateY(-50%); white-space: nowrap; font: 600 .72rem/1 var(--font); color: #fff; background: var(--blue); padding: .38rem .7rem; border-radius: 980px; box-shadow: 0 2px 8px rgba(0, 0, 0, .2); }
+@media (max-width: 1180px) { .rail { display: none; } }
+@media (max-width: 1500px) { .rail-car span { display: none; } }
+
+/* ---------- Hero ---------- */
+.hero { position: relative; overflow: hidden; padding-block: clamp(3.5rem, 8vw, 6rem) clamp(4rem, 8vw, 6rem); }
+.hero > .wrap { position: relative; z-index: 1; }
+.hero .sub { margin-top: 1.2rem; }
+
+.display { max-width: 1080px; margin: clamp(2.75rem, 6vw, 4.5rem) auto 0; }
+.bezel { background: #1D1D1F; border-radius: 24px; padding: clamp(7px, 1.1vw, 13px); box-shadow: 0 50px 90px -40px rgba(0, 0, 0, .45), inset 0 0 0 1px #3A3A3C; }
+.screen { position: relative; aspect-ratio: 16 / 10; border-radius: 12px; overflow: hidden; background: #F2F0EB; isolation: isolate; }
+.screen canvas { position: absolute; inset: 0; display: block; cursor: default; }
+.stand { width: 24%; height: clamp(34px, 6vw, 70px); margin: 0 auto; background: linear-gradient(180deg, #BDBDC2, #D9D9DE 40%, #C7C7CC); clip-path: polygon(8% 0, 92% 0, 100% 100%, 0 100%); }
+.foot { width: 32%; height: 7px; margin: 0 auto; border-radius: 0 0 6px 6px; background: linear-gradient(180deg, #C7C7CC, #A9A9AE); }
+
+.glass {
+  background: rgba(255, 255, 255, .74);
+  backdrop-filter: blur(22px) saturate(1.8);
+  -webkit-backdrop-filter: blur(22px) saturate(1.8);
+  border: 1px solid rgba(0, 0, 0, .06);
+  border-radius: 14px;
+  box-shadow: 0 8px 28px -10px rgba(0, 0, 0, .25);
+}
+.side { position: absolute; top: 14px; left: 14px; bottom: 14px; width: 262px; display: flex; flex-direction: column; padding: 14px 10px 10px; text-align: left; }
+.side-head { padding: 0 6px 10px; }
+.side-head strong { display: block; font-size: 1.15rem; letter-spacing: -.025em; }
+.side-head span { font-size: .78rem; color: var(--muted); }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); background: rgba(118, 118, 128, .14); border-radius: 9px; padding: 2px; margin: 0 4px 10px; }
+.seg button { border: 0; background: transparent; border-radius: 7px; padding: .32rem 0; font: 500 .74rem/1.2 var(--font); color: var(--ink); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .14); font-weight: 600; }
+.vlist { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: grid; gap: 2px; align-content: start; }
+.vlist button { width: 100%; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: .65rem; align-items: center; border: 0; background: transparent; border-radius: 9px; padding: .45rem .5rem; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.vlist button:hover { background: rgba(0, 0, 0, .04); }
+.vlist button[aria-current="true"] { background: rgba(var(--blue-rgb), .12); }
+.vicon { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--blue); }
+.vicon.stopped { background: var(--orange); }
+.vicon svg { width: 17px; height: 17px; }
+.vname { font-size: .86rem; font-weight: 600; letter-spacing: -.015em; display: block; }
+.vsub { font-size: .74rem; color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vmeta { font-size: .74rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.vempty { font-size: .8rem; color: var(--muted); padding: .5rem; }
+
+.vcard { position: absolute; right: 14px; bottom: 14px; width: 300px; padding: 16px 18px; text-align: left; }
+.vcard-top { display: flex; align-items: center; gap: .7rem; }
+.vcard-top .vicon { width: 38px; height: 38px; }
+.vcard-name { font-size: 1.08rem; font-weight: 700; letter-spacing: -.025em; line-height: 1.2; }
+.vcard-status { font-size: .8rem; color: var(--muted); }
+.vstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-top: .9rem; padding-top: .8rem; border-top: 1px solid rgba(0, 0, 0, .08); }
+.vstats dt { font-size: .68rem; color: var(--muted); font-weight: 500; }
+.vstats dd { margin: .1rem 0 0; font-size: 1.02rem; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.vstats dd small { font-size: .72rem; font-weight: 500; color: var(--muted); }
+.live-pill { position: absolute; top: 14px; right: 14px; display: inline-flex; align-items: center; gap: .45rem; padding: .4rem .75rem; border-radius: 980px; font-size: .74rem; font-weight: 600; }
+.live-pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(52, 199, 89, .25); }
+.display-note { margin-top: 1.2rem; font-size: .8rem; color: var(--faint); }
+
+@media (max-width: 760px) {
+  .screen { aspect-ratio: 4 / 5; }
+  .side { display: none; }
+  .vcard { left: 10px; right: 10px; bottom: 10px; width: auto; padding: 14px; }
+  .live-pill { top: 10px; right: 10px; }
+  .bezel { border-radius: 18px; }
+}
+
+/* ---------- Numbers ---------- */
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; margin-top: clamp(3rem, 6vw, 4.5rem); }
+.stat-num { font-size: clamp(3.4rem, 8vw, 6.2rem); font-weight: 700; letter-spacing: -.05em; line-height: 1; font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #1D1D1F 30%, #5B5B60); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.stat-num small { font-size: .42em; letter-spacing: -.02em; }
+.stat-cap { margin-top: .7rem; color: var(--muted); font-size: 1.02rem; max-width: 18em; margin-inline: auto; }
+@media (max-width: 680px) { .stats { grid-template-columns: 1fr; gap: 2.6rem; } }
+
+/* ---------- Bento ---------- */
+.bento { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: clamp(3rem, 6vw, 4.5rem); text-align: left; }
+.tile { background: var(--white); border-radius: 28px; padding: clamp(1.6rem, 3vw, 2.3rem); display: flex; flex-direction: column; gap: 1.4rem; min-width: 0; overflow: hidden; }
+.tile.span2 { grid-column: span 2; }
+.tile.span3 { grid-column: 1 / -1; }
+.tile h3 { font-size: clamp(1.45rem, 2.4vw, 1.8rem); letter-spacing: -.03em; line-height: 1.12; }
+.tile h3 span { color: var(--muted); }
+.tile .vis { margin-top: auto; }
+.tile svg.art { width: 100%; height: auto; display: block; }
+.notes { display: grid; gap: 10px; }
+.note { display: grid; grid-template-columns: 34px 1fr; gap: .7rem; background: rgba(245, 245, 247, .9); border-radius: 16px; padding: .75rem .85rem; }
+.note-icon { width: 34px; height: 34px; border-radius: 9px; background: #1D1D1F; display: grid; place-items: center; }
+.note-icon svg { width: 20px; height: 20px; }
+.note-top { display: flex; justify-content: space-between; font-size: .68rem; color: var(--faint); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.note-title { font-size: .86rem; font-weight: 600; letter-spacing: -.015em; margin-top: .1rem; }
+.note-body { font-size: .8rem; color: var(--muted); }
+.note:nth-child(2) { transform: scale(.97); opacity: .9; }
+.note:nth-child(3) { transform: scale(.94); opacity: .75; }
+.bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: end; height: 160px; }
+.bars div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%; }
+.bars i { display: block; width: 100%; max-width: 26px; border-radius: 6px 6px 3px 3px; background: var(--blue-soft); }
+.bars div:last-child i { background: var(--blue); }
+.bars b { font-size: .7rem; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bars span { font-size: .7rem; color: var(--faint); }
+.bar-cap { font-size: .76rem; color: var(--faint); margin-top: .6rem; }
+.pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.pills span { padding: .6rem 1rem; border-radius: 980px; background: var(--grey-bg); font-size: .9rem; font-weight: 500; }
+.tile-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 2rem; align-items: center; }
+@media (max-width: 900px) { .bento { grid-template-columns: 1fr 1fr; } .tile.span2 { grid-column: 1 / -1; } }
+@media (max-width: 640px) { .bento { grid-template-columns: 1fr; } .tile-row { grid-template-columns: 1fr; } }
+
+/* ---------- Dark product band ---------- */
+.dark { background: var(--black); color: var(--dark-ink); }
+.dark .eyebrow { color: #FF9F45; }
+.dark .sub { color: var(--dark-muted); }
+.specs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2rem 1.5rem; margin-top: clamp(2.5rem, 6vw, 4rem); padding-top: 2.4rem; border-top: 1px solid #2C2C2E; }
+.specs div { min-width: 0; }
+.specs dt { font-size: clamp(1.25rem, 2.2vw, 1.7rem); font-weight: 700; letter-spacing: -.03em; color: var(--dark-ink); font-variant-numeric: tabular-nums; }
+.specs dd { margin: .35rem 0 0; font-size: .86rem; color: var(--dark-muted); }
+@media (max-width: 900px) { .specs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .specs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- Phone ---------- */
+.app-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: clamp(2rem, 6vw, 6rem); align-items: center; }
+.app-row .sub { margin-top: 1.2rem; }
+.checks { list-style: none; margin: 2rem 0 0; padding: 0; display: grid; gap: .9rem; font-size: 1.02rem; }
+.checks li { display: grid; grid-template-columns: 24px 1fr; gap: .7rem; }
+.checks svg { width: 22px; height: 22px; color: var(--blue); margin-top: .1rem; }
+.phone { width: 300px; max-width: 100%; background: #1D1D1F; border-radius: 52px; padding: 11px; box-shadow: 0 50px 90px -40px rgba(0, 0, 0, .45), inset 0 0 0 1px #3A3A3C; }
+.phone-screen { position: relative; aspect-ratio: 9 / 19.2; background: #F2F2F7; border-radius: 42px; overflow: hidden; padding: 14px 16px 0; text-align: left; }
+.island { z-index: 3; position: absolute; top: 10px; left: 50%; width: 92px; height: 27px; margin-left: -46px; background: #000; border-radius: 20px; }
+.statusbar { display: flex; justify-content: space-between; align-items: center; height: 26px; padding: 0 10px; font-size: .8rem; font-weight: 600; }
+.statusbar svg { width: 44px; height: 12px; }
+.app-title { font-size: 1.9rem; font-weight: 700; letter-spacing: -.035em; margin: 18px 4px 10px; }
+.phone .seg { margin: 0 0 12px; }
+.ios-list { list-style: none; margin: 0; padding: 0; background: #fff; border-radius: 12px; overflow: hidden; }
+.ios-list li { position: relative; }
+.ios-list button { width: 100%; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: .6rem; align-items: center; padding: .55rem .7rem; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ios-list button[aria-current="true"] { background: rgba(var(--blue-rgb), .08); }
+.ios-list li + li::before { content: ""; position: absolute; top: 0; left: 50px; right: 0; height: 1px; background: #E5E5EA; }
+.ios-list .vicon { width: 30px; height: 30px; }
+.ios-list .vicon svg { width: 16px; height: 16px; }
+.ios-list .vname { font-size: .82rem; }
+.ios-list .vsub { font-size: .7rem; }
+.ios-list .vmeta { font-size: .7rem; }
+.ios-foot { margin: 12px 4px 0; font-size: .7rem; color: var(--faint); }
+@media (max-width: 820px) { .app-row { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; } .app-row .sub { margin-inline: auto; } .checks { justify-items: start; text-align: left; max-width: 26em; margin-inline: auto; } }
+
+/* ---------- Steps ---------- */
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: clamp(3rem, 6vw, 4.5rem); text-align: left; }
+.step { background: var(--white); border-radius: 28px; padding: clamp(1.6rem, 3vw, 2.2rem); }
+.step-n { font-size: 3.4rem; font-weight: 700; letter-spacing: -.05em; line-height: 1; color: #D2D2D7; }
+.step h3 { font-size: 1.4rem; letter-spacing: -.03em; margin-top: 1.6rem; }
+.step p { color: var(--muted); margin-top: .5rem; }
+@media (max-width: 800px) { .steps { grid-template-columns: 1fr; } }
+
+/* ---------- Pricing ---------- */
+.plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; max-width: 860px; margin: clamp(3rem, 6vw, 4.5rem) auto 0; text-align: left; }
+.plan { background: var(--white); border: 1px solid var(--line); border-radius: 28px; padding: clamp(1.75rem, 3vw, 2.5rem); display: flex; flex-direction: column; gap: 1.2rem; }
+.plan h3 { font-size: 1.5rem; letter-spacing: -.03em; }
+.plan .price { font-size: 3rem; font-weight: 700; letter-spacing: -.05em; line-height: 1; }
+.plan .price small { font-size: .95rem; font-weight: 500; letter-spacing: -.01em; color: var(--muted); }
+.plan ul { list-style: none; margin: 0; padding: 1.2rem 0 0; border-top: 1px solid var(--line); display: grid; gap: .7rem; flex: 1; }
+.plan li { display: grid; grid-template-columns: 20px 1fr; gap: .6rem; font-size: .98rem; }
+.plan li svg { width: 18px; height: 18px; color: var(--blue); margin-top: .2rem; }
+.plan .btn { align-self: flex-start; }
+.btn-line { background: transparent; color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
+.btn-line:hover { background: rgba(var(--blue-rgb), .06); }
+.plan-note { margin-top: 1.6rem; font-size: .9rem; color: var(--muted); }
+@media (max-width: 720px) { .plans { grid-template-columns: 1fr; } }
+
+/* ---------- CTA ---------- */
+.cta-form { display: flex; gap: 10px; max-width: 520px; margin: 2.2rem auto 0; }
+.cta-form input { flex: 1; min-width: 0; padding: .85rem 1.2rem; border-radius: 980px; border: 1px solid var(--line); background: #fff; color: var(--ink); font: inherit; font-size: 1rem; }
+.cta-form input:focus { border-color: var(--blue); outline: none; box-shadow: 0 0 0 4px rgba(var(--blue-rgb), .18); }
+.cta-msg { min-height: 1.5em; margin-top: 1rem; font-size: .92rem; color: var(--muted); }
+.cta-note { font-size: .82rem; color: var(--muted); }
+.cta-form .btn:disabled { opacity: .6; cursor: default; }
+.cta-msg.ok { color: #1E8E3E; }
+.cta-msg.err { color: #D70015; }
+@media (max-width: 520px) { .cta-form { flex-direction: column; } }
+
+/* ---------- Footer ---------- */
+footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-block: 2.2rem 2.6rem; font-size: .76rem; color: var(--muted); }
+.foot-cols { display: grid; grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); gap: 1.5rem; padding-bottom: 1.6rem; border-bottom: 1px solid var(--line); }
+.foot-about p { margin-top: .6rem; max-width: 26em; }
+.foot-cols h4 { margin: 0 0 .6rem; font-size: .76rem; font-weight: 600; color: var(--ink); }
+.foot-cols ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .1rem; }
+.foot-cols li a { display: inline-block; padding-block: .25rem; color: var(--muted); }
+.foot-cols li a:hover { color: var(--ink); }
+.foot-base { padding-top: 1.2rem; }
+@media (max-width: 700px) { .foot-cols { grid-template-columns: 1fr 1fr; } .foot-about { grid-column: 1 / -1; } }
+
+/* ---------- Interactive polish ---------- */
+.show-all { position: absolute; top: 14px; left: 290px; display: inline-flex; align-items: center; gap: .4rem; padding: .45rem .85rem; border-radius: 980px; border: 1px solid rgba(0, 0, 0, .06); font: 600 .76rem/1 var(--font); color: var(--link); cursor: pointer; }
+.show-all svg { width: 13px; height: 13px; }
+@media (max-width: 760px) { .show-all { left: auto; right: 10px; top: 52px; } }
+.nav-links a[aria-current="true"] { opacity: 1; font-weight: 600; }
+.reveal { transform: translateY(32px); transition: transform 1s cubic-bezier(.16, .8, .24, 1); }
+.reveal.in { transform: none; }
+.tile-ctrl { display: flex; align-items: center; gap: .8rem; margin-top: 1rem; }
+.tile-ctrl input[type="range"], .field-row input[type="range"] { flex: 1; min-width: 0; accent-color: var(--blue); }
+.play-btn { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--ink); color: #fff; display: grid; place-items: center; cursor: pointer; }
+.play-btn:hover { background: #3A3A3C; }
+.play-btn svg { width: 13px; height: 13px; }
+.readout { font-size: .84rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.readout b { color: var(--ink); font-weight: 600; }
+.tile .seg { margin: 0; max-width: 280px; }
+.rings .seg { width: 100%; }
+.tile .seg.two { grid-template-columns: repeat(2, 1fr); }
+.notes .note.new { animation: notein .55s cubic-bezier(.2, .8, .2, 1); }
+@keyframes notein { from { transform: translateY(-16px) scale(.97); opacity: .2; } to { transform: none; opacity: 1; } }
+.zone-chip { display: inline-flex; align-items: center; gap: .45rem; padding: .42rem .8rem; border-radius: 980px; background: var(--grey-bg); font-size: .8rem; font-weight: 600; color: var(--muted); transition: background .3s, color .3s; }
+.zone-chip i { width: 8px; height: 8px; border-radius: 50%; background: #AEAEB2; transition: background .3s; }
+.zone-chip.in { background: rgba(var(--blue-rgb), .1); color: var(--blue); }
+.zone-chip.in i { background: var(--blue); }
+.field-row { display: flex; align-items: center; gap: .8rem; margin-top: .9rem; font-size: .82rem; color: var(--muted); }
+.field-row output { min-width: 3.6em; text-align: right; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+#gf-zone { transition: fill .3s; }
+.rings { display: grid; justify-items: center; gap: 1.1rem; }
+.ring-wrap { position: relative; width: 156px; height: 156px; }
+.ring-wrap svg { width: 156px; height: 156px; }
+.ring-wrap svg circle.p { transition: stroke-dasharray .9s cubic-bezier(.2, .8, .2, 1); }
+.ring-score { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.ring-score b { font-size: 1.7rem; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.ring-score span { font-size: .66rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.ring-legend { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; width: 100%; text-align: center; }
+.ring-legend li { display: grid; gap: .1rem; justify-items: center; }
+.ring-legend b { font-size: 1.05rem; letter-spacing: -.02em; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: .35rem; }
+.ring-legend b::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.ring-legend span { font-size: .74rem; color: var(--muted); line-height: 1.25; }
+.bars i { transition: height .7s cubic-bezier(.2, .8, .2, 1), background .3s; }
+.bars div { cursor: default; }
+.bars div:hover i, .bars div:focus-visible i { background: var(--blue-mid); }
+.bars div:last-child:hover i { background: var(--blue-strong); }
+.pills button { padding: .6rem 1rem; border-radius: 980px; border: 0; background: var(--grey-bg); font: 500 .9rem/1.2 var(--font); color: var(--ink); cursor: pointer; transition: background .2s, color .2s; }
+.pills button:hover { background: #E8E8ED; }
+.pills button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.snippet { margin: 1.4rem 0 0; background: #1D1D1F; color: #F5F5F7; border-radius: 18px; padding: 1.1rem 1.3rem; font: 500 .8rem/1.65 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre; overflow-x: auto; text-align: left; min-height: 8.5em; }
+.snippet .c { color: #8E8E93; }
+.snippet .k { color: #FF9F45; }
+.snippet .s { color: #8FD9A8; }
+.snippet .n { color: #7CC0F5; }
+.calc { max-width: 860px; margin: 1.5rem auto 0; border-radius: 28px; background: var(--grey-bg); padding: clamp(1.5rem, 3vw, 2.2rem); text-align: left; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 1.5rem 2.5rem; align-items: center; }
+.calc label { font-weight: 600; font-size: 1.05rem; letter-spacing: -.02em; }
+.calc .field-row { margin-top: .8rem; }
+.calc .field-row output { font-size: 1.05rem; }
+.calc-out { display: grid; align-items: end; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 0; }
+.calc-out dt { font-size: .78rem; color: var(--muted); }
+.calc-out dd { margin: .2rem 0 0; font-size: clamp(1.3rem, 2.4vw, 1.75rem); font-weight: 700; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+@media (max-width: 720px) { .calc { grid-template-columns: 1fr; } }
+.faq { max-width: 820px; margin: clamp(2.5rem, 5vw, 3.5rem) auto 0; text-align: left; border-top: 1px solid var(--line); }
+.faq details { border-bottom: 1px solid var(--line); }
+.faq summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.35rem 0; font-size: clamp(1.05rem, 1.8vw, 1.25rem); font-weight: 600; letter-spacing: -.02em; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; font-size: 1.6rem; font-weight: 300; color: var(--muted); transition: transform .3s; line-height: 1; }
+.faq details[open] summary::after { transform: rotate(45deg); }
+.faq details p { padding: 0 0 1.4rem; color: var(--muted); max-width: 44em; }
+
+/* ---------- Blurred glass is the costliest effect to scroll over: solid on phones and slow devices ---------- */
+@media (max-width: 760px) { .nav, .glass { backdrop-filter: none; -webkit-backdrop-filter: none; } .nav { background: rgba(255, 255, 255, .96); } .nav.over-dark { background: rgba(0, 0, 0, .94); } .glass { background: rgba(255, 255, 255, .95); } }
+.lite .nav, .lite .glass { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.lite .nav { background: rgba(255, 255, 255, .96); }
+.lite .nav.over-dark { background: rgba(0, 0, 0, .94); }
+.lite .glass { background: rgba(255, 255, 255, .95); }
+
+/* ---------- Small looping pictures: they run only while on screen ---------- */
+.anim * { animation-play-state: paused !important; }
+.anim.play * { animation-play-state: running !important; }
+
+/* Numbers that show themselves */
+.stat-pic { height: 172px; margin-bottom: 1.4rem; display: grid; place-items: center; }
+.stat-pic svg { width: 190px; height: 172px; overflow: visible; }
+.stat-pic text { font: 600 11px var(--font); fill: var(--muted); }
+.pulse { transform-box: fill-box; transform-origin: center; animation: pulse 1s ease-out infinite; }
+@keyframes pulse { from { transform: scale(.35); opacity: .9; } to { transform: scale(1); opacity: 0; } }
+.second { transform-origin: 95px 86px; animation: second 60s steps(60) infinite; }
+@keyframes second { to { transform: rotate(360deg); } }
+.hours { width: 214px; display: grid; gap: 9px; }
+.hours div { position: relative; height: 40px; --cells: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 9px); -webkit-mask: var(--cells); mask: var(--cells); background: #E3E3E8; overflow: hidden; }
+.hours i { position: absolute; inset: 0; background: var(--blue); transform-origin: left; animation: hours 9s steps(72) infinite; }
+.hours div:nth-child(2) i { animation-name: hours2; }
+.hours div:nth-child(3) i { animation-name: hours3; }
+@keyframes hours { 0% { transform: scaleX(0); } 28%, 100% { transform: none; } }
+@keyframes hours2 { 0%, 28% { transform: scaleX(0); } 56%, 100% { transform: none; } }
+@keyframes hours3 { 0%, 56% { transform: scaleX(0); } 84%, 100% { transform: none; } }
+
+/* The working phone */
+.app-tabs { display: grid; gap: 6px; margin-top: 2rem; }
+.app-tabs button { position: relative; display: grid; grid-template-columns: 34px 1fr; gap: .1rem 1rem; align-items: center; padding: .95rem 1.1rem; border: 0; border-radius: 20px; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; overflow: hidden; transition: background .3s; }
+.app-tabs button:hover { background: rgba(0, 0, 0, .035); }
+.app-tabs button[aria-pressed="true"] { background: var(--white); box-shadow: 0 14px 34px -20px rgba(0, 0, 0, .35), 0 0 0 1px rgba(0, 0, 0, .06); }
+.app-tabs svg { width: 26px; height: 26px; color: var(--muted); grid-row: span 2; transition: color .3s; }
+.app-tabs button[aria-pressed="true"] svg { color: var(--blue); }
+.app-tabs b { font-size: 1.12rem; letter-spacing: -.02em; }
+.app-tabs span { font-size: .93rem; color: var(--muted); line-height: 1.35; }
+.app-tabs button::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--blue); transform: scaleX(0); transform-origin: left; }
+.app-tabs.auto button[aria-pressed="true"]::after { animation: hours 20s linear; }
+.phone-screen { padding: 0; }
+.statusbar { position: relative; z-index: 3; margin: 14px 16px 0; transition: color .3s; }
+.phone-screen[data-s="1"] .statusbar { color: #fff; }
+.phone-screen[data-s="1"] .statusbar svg { filter: invert(1); }
+.scr { position: absolute; inset: 0; padding: 40px 16px 18px; opacity: 0; visibility: hidden; transform: translateX(26px); transition: opacity .3s, transform .45s cubic-bezier(.2, .8, .2, 1), visibility 0s .3s; }
+.scr.on { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.scr h4 { margin: 18px 4px 4px; font-size: 1.5rem; line-height: 1.12; letter-spacing: -.035em; }
+.scr small { display: block; margin: 0 4px; font-size: .78rem; color: var(--muted); }
+.scr .btn { width: 100%; font-size: .92rem; padding: .85rem 1rem; }
+.lock { background: linear-gradient(165deg, color-mix(in srgb, var(--blue) 55%, #0B0B1A), #0B0B12 78%); color: #fff; text-align: center; }
+.lock .day { margin-top: 26px; font-size: .82rem; font-weight: 600; opacity: .8; }
+.lock .clock { font-size: 4.1rem; font-weight: 600; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.lock .notes { position: absolute; left: 12px; right: 12px; bottom: 20px; text-align: left; color: var(--ink); }
+.lock .note { opacity: 1; background: rgba(255, 255, 255, .92); padding: .6rem .7rem; }
+.eta { padding: 0; }
+.eta > svg { position: absolute; inset: 0; width: 100%; height: 66%; }
+.eta-card { position: absolute; left: 0; right: 0; bottom: 0; height: 40%; padding: 20px 18px; background: #fff; border-radius: 26px 26px 0 0; box-shadow: 0 -12px 30px -14px rgba(0, 0, 0, .25); }
+.eta-card strong { display: block; font-size: 1.7rem; letter-spacing: -.04em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.eta-card p { margin-top: .3rem; font-size: .82rem; color: var(--muted); }
+.eta-bar { height: 6px; margin-top: 1.1rem; border-radius: 6px; background: #E8E8ED; overflow: hidden; }
+.eta-bar i { display: block; height: 100%; background: var(--blue); border-radius: 6px; transform-origin: left; transform: scaleX(0); }
+.eta-who { display: flex; align-items: center; gap: .6rem; margin-top: 1.1rem; font-size: .82rem; font-weight: 600; }
+.pick { display: grid; gap: 8px; margin: 18px 0; }
+.pick button { display: grid; grid-template-columns: 32px 1fr 22px; gap: .7rem; align-items: center; width: 100%; padding: .7rem .8rem; border: 0; border-radius: 14px; background: #fff; color: inherit; font: 600 .88rem/1.2 var(--font); text-align: left; cursor: pointer; }
+.pick button::after { content: ""; box-sizing: border-box; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #C7C7CC; }
+.pick button[aria-pressed="true"]::after { border: 6px solid var(--blue); }
+.checkin { position: absolute; left: 16px; right: 16px; bottom: 26px; }
+.done-mark { width: 74px; height: 74px; margin: 34px auto 6px; border-radius: 50%; background: #34C759; display: grid; place-items: center; }
+.done-mark svg { width: 38px; height: 38px; }
+.checked { text-align: center; }
+
+/* Setup steps with pictures */
+.step { padding: 0; overflow: hidden; }
+.step-pic { height: 176px; background: linear-gradient(180deg, var(--blue-faint), #fff); }
+.step-pic svg { width: 100%; height: 100%; display: block; }
+.step-text { padding: .4rem clamp(1.4rem, 2.6vw, 2rem) clamp(1.6rem, 3vw, 2.2rem); }
+.step h3 { margin-top: 0; display: flex; align-items: baseline; gap: .55rem; }
+.step h3::before { content: attr(data-n); color: var(--blue); font-variant-numeric: tabular-nums; }
+.plug-in { animation: plugin 4.5s cubic-bezier(.5, 0, .2, 1) infinite; }
+@keyframes plugin { 0%, 12% { transform: translateX(-46px); } 38%, 88% { transform: none; } 100% { transform: translateX(-46px); } }
+.lit { animation: lit 4.5s infinite; }
+@keyframes lit { 0%, 38% { opacity: 0; } 42%, 88% { opacity: 1; } 94%, 100% { opacity: 0; } }
+.beam { stroke-dasharray: 4 7; animation: beam 1.2s linear infinite; }
+@keyframes beam { to { stroke-dashoffset: -22; } }
+.drive-a, .drive-b, .drive-c { animation: driveA 7s ease-in-out infinite alternate; }
+.drive-b { animation: driveB 9s ease-in-out infinite alternate; }
+.drive-c { animation: driveC 8s ease-in-out infinite alternate; }
+@keyframes driveA { to { transform: translate(74px, -22px); } }
+@keyframes driveB { to { transform: translate(18px, 48px); } }
+@keyframes driveC { to { transform: translate(-60px, 18px); } }
+
+/* Pricing: the fleet as dots */
+.plan { justify-content: flex-start; }
+.calc { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+.calc-top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.calc-top .seg { grid-template-columns: repeat(2, auto); margin: 0; background: rgba(118, 118, 128, .16); }
+.calc-top .seg button { padding: .5rem 1rem; font-size: .84rem; }
+.calc .field-row { margin-top: 0; }
+.calc .field-row output { font-size: 1.7rem; font-weight: 700; letter-spacing: -.04em; min-width: 2.2em; }
+.fleet-dots { --cell: calc(100% / 50); position: relative; aspect-ratio: 50 / 5; }
+.fleet-dots i { position: absolute; left: 0; top: 0; background: var(--blue); -webkit-mask: radial-gradient(circle, #000 33%, transparent 36%) 0 0 / var(--u) var(--u); mask: radial-gradient(circle, #000 33%, transparent 36%) 0 0 / var(--u) var(--u); }
+.fleet-dots i:first-child { inset: 0; background: #D9D9DE; }
+.calc-out dd { font-size: clamp(1.45rem, 3vw, 2.2rem); }
+@media (max-width: 720px) { .fleet-dots { aspect-ratio: 25 / 10; } }
+
+/* FAQ opens smoothly where the browser can */
+.faq { interpolate-size: allow-keywords; }
+.faq details::details-content { height: 0; opacity: 0; overflow: clip; transition: height .35s cubic-bezier(.2, .8, .2, 1), opacity .3s, content-visibility .35s allow-discrete; }
+.faq details[open]::details-content { height: auto; opacity: 1; }
+
+/* The road at the end */
+#demo { padding-bottom: 0; overflow: hidden; }
+.road { position: relative; height: 230px; margin-top: clamp(2.5rem, 6vw, 4.5rem); }
+.road::before { content: ""; position: absolute; inset: auto 0 0; height: 112px; background: #D8D8DD; }
+.road::after { content: ""; position: absolute; left: 0; right: 0; bottom: 72px; height: 3px; background: repeating-linear-gradient(90deg, #fff 0 34px, transparent 34px 68px); }
+.ride { will-change: transform; position: absolute; left: 0; bottom: 84px; width: 118px; transform: translateX(calc(var(--at) * 1vw)); animation: ride var(--t) linear infinite; animation-delay: calc(var(--t) * var(--d)); }
+.ride.near { bottom: 8px; width: 150px; z-index: 1; animation-name: rideback; }
+.ride svg { display: block; width: 100%; height: auto; overflow: visible; }
+.ride.near svg { transform: scaleX(-1); }
+.ride b { position: absolute; left: 50%; bottom: calc(100% + 7px); transform: translateX(-50%); padding: .26rem .6rem; border-radius: 980px; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .14); font: 600 .7rem/1.2 var(--font); white-space: nowrap; }
+@keyframes ride { from { transform: translateX(-170px); } to { transform: translateX(calc(100vw + 20px)); } }
+@keyframes rideback { from { transform: translateX(calc(100vw + 20px)); } to { transform: translateX(-170px); } }
+@media (max-width: 760px) { .ride { width: 92px; } .ride.near { width: 104px; } .ride:nth-child(3), .ride:nth-child(5) { display: none; } }
+@media (max-width: 820px) {
+  .app-tabs { grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 1.5rem; width: 100%; max-width: 30rem; margin-inline: auto; }
+  .app-tabs button { grid-template-columns: 24px 1fr; gap: .6rem; padding: .75rem .8rem; background: rgba(0, 0, 0, .035); border-radius: 16px; }
+  .app-tabs svg { width: 22px; height: 22px; grid-row: auto; }
+  .app-tabs b { font-size: .88rem; line-height: 1.2; }
+  .app-tabs span { display: none; }
+}
+
+/* ---------- Make it yours ---------- */
+.yours { max-width: 640px; margin: 2.4rem auto 0; display: grid; gap: 1.3rem; justify-items: center; }
+.yours input[type="text"] { width: 100%; padding: 1rem 1.4rem; border-radius: 980px; border: 1px solid var(--line); background: #fff; color: var(--ink); font: 600 1.25rem/1.2 var(--font); letter-spacing: -.02em; text-align: center; }
+.yours input[type="text"]:focus { border-color: var(--blue); outline: none; box-shadow: 0 0 0 4px rgba(var(--blue-rgb), .18); }
+.yours input::placeholder { color: var(--faint); font-weight: 500; }
+.swatches { display: grid; grid-template-columns: repeat(7, minmax(0, 44px)); justify-content: center; gap: clamp(7px, 2vw, 12px); width: 100%; }
+.swatches button, .swatches label { position: relative; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: var(--sw); cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08); transition: transform .2s; }
+.swatches button:hover, .swatches label:hover { transform: scale(1.08); }
+.swatches [aria-pressed="true"], .swatches label.on { box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--sw); }
+.swatches label { --sw: #86868B; background: conic-gradient(#C8102E, #C2410C, #0B7A4B, #0071E3, #6D28D9, #C8102E); }
+.swatches label input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.swatches label:focus-within { outline: 2px solid var(--blue); outline-offset: 6px; }
+.yours-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.btn-plain { background: transparent; color: var(--muted); }
+.btn-plain:hover { color: var(--ink); }
+.yours-msg { min-height: 1.5em; font-size: .92rem; color: var(--muted); overflow-wrap: anywhere; user-select: text; }
+.logo span { max-width: 11em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+.logo svg { flex: none; }
+.nav .logo { min-width: 0; }
+.nav-links, .lang, .nav .btn, .menu-btn { flex: none; }
+@media (min-width: 961px) and (max-width: 1100px) { .nav .wrap { gap: 1.2rem; } .nav-links { gap: 1.2rem; } }
+@media (max-width: 480px) { .nav .logo span { max-width: 38vw; } }
+
+/* ---------- Scroll scenes: "How GPS works" and the exploded tracker ---------- */
+.scene { position: relative; height: calc(100vh + var(--beats) * 58vh); height: calc(100svh + var(--beats) * 58svh); }
+.scene-pin { position: sticky; top: 0; height: 100vh; height: 100svh; padding-top: 52px; overflow: hidden; }
+.scene-grid { height: 100%; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(1.5rem, 3vw, 3rem); align-items: center; }
+.beats { display: grid; }
+.beat { grid-area: 1 / 1; align-self: start; opacity: 0; transform: translateY(26px); transition: opacity .3s, transform .6s cubic-bezier(.2, .8, .2, 1); pointer-events: none; }
+.beat.past { transform: translateY(-26px); }
+.beat.on { opacity: 1; transform: none; transition-delay: .08s; }
+.beat h2, .beat h3 { font-size: clamp(2.1rem, 4.1vw, 3.5rem); line-height: 1.05; letter-spacing: -.04em; }
+.beat p { margin-top: 1rem; font-size: clamp(1.05rem, 1.6vw, 1.3rem); line-height: 1.42; color: var(--muted); font-weight: 500; letter-spacing: -.015em; max-width: 25em; text-wrap: pretty; }
+.dark .beat p { color: var(--dark-muted); }
+.beat-dots { display: flex; gap: 2px; margin: 1.6rem 0 0 -7px; }
+.beat-dots button { color: inherit; width: 24px; height: 28px; padding: 0; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center; }
+.beat-dots button::before { content: ""; width: 8px; height: 8px; border-radius: 8px; background: currentColor; opacity: .24; transition: width .3s, opacity .3s; }
+.beat-dots button[aria-current="true"] { width: 38px; }
+.beat-dots button[aria-current="true"]::before { width: 26px; opacity: 1; background: var(--blue); }
+.dark .beat-dots button[aria-current="true"]::before { background: #FF9F45; }
+.stage { position: relative; height: min(76vh, 660px); height: min(76svh, 660px); min-width: 0; }
+#locate-stage { border-radius: 28px; overflow: hidden; background: #F2F0EB; box-shadow: 0 40px 80px -46px rgba(0, 0, 0, .4), 0 0 0 1px rgba(0, 0, 0, .05); }
+#locate-stage canvas { position: absolute; inset: 0; display: block; }
+.fix-chip { position: absolute; left: 50%; bottom: 18px; transform: translate(-50%, 16px); opacity: 0; transition: opacity .3s, transform .5s cubic-bezier(.2, .8, .2, 1); padding: .7rem 1.1rem; white-space: nowrap; font-size: .82rem; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; }
+.fix-chip.on { opacity: 1; transform: translate(-50%, 0); }
+.fix-chip span { color: var(--muted); font-weight: 500; }
+#tracker { padding: 0; }
+#x-stage { cursor: grab; touch-action: pan-y; perspective: 1700px; user-select: none; -webkit-user-select: none; }
+#x-stage:active { cursor: grabbing; }
+#x-stage::before { content: ""; position: absolute; inset: 8% 0; background: radial-gradient(closest-side, rgba(255, 255, 255, .13), transparent); }
+.x3d, .x3d .lay { position: absolute; left: 50%; top: 50%; width: 360px; height: 228px; transform-style: preserve-3d; }
+.x3d { margin: -114px 0 0 -180px; }
+.x3d .lay { left: 0; top: 0; }
+.x3d i, .x3d .face, .x3d .plug { position: absolute; display: block; }
+.x3d .face svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.x3d .face::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: #000; opacity: var(--dim, 0); }
+.x3d .led { animation: led 2.4s ease-in-out infinite; }
+@keyframes led { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+.tracker-specs { padding-bottom: clamp(5rem, 11vw, 8.5rem); text-align: center; }
+.tracker-specs .specs { margin-top: 0; }
+@media (max-width: 820px) {
+  .scene-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 1.2rem; padding-block: 16px 26px; text-align: center; }
+  .scene-grid .stage { order: -1; height: 100%; }
+  #locate-stage { max-height: 112vw; align-self: end; width: 100%; }
+  .beat { align-self: start; }
+  .beat h2, .beat h3 { font-size: clamp(1.75rem, 7.4vw, 2.6rem); }
+  .beat p { margin: .6rem auto 0; font-size: 1.02rem; }
+  .beat-dots { justify-content: center; margin: .8rem 0 0; }
+  .fix-chip { font-size: .74rem; bottom: 12px; padding: .55rem .9rem; }
+}
+/* Without motion, or on very short screens, each scene is a picture followed by the full explanation. */
+.scene.still { height: auto; }
+.still .scene-pin { position: relative; height: auto; overflow: visible; padding-block: clamp(4rem, 9vw, 7rem) 3rem; }
+.still .scene-grid { height: auto; }
+.still .beats { gap: 1.8rem; }
+.still .beat { grid-area: auto; opacity: 1; transform: none; transition: none; }
+.still .beat h2, .still .beat h3 { font-size: clamp(1.4rem, 2.4vw, 1.9rem); }
+.still .beat p { margin-top: .4rem; font-size: 1.05rem; }
+.still .beat-dots { display: none; }
+.still .stage { height: 460px !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  html { scroll-behavior: auto; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#features">Skip to content</a>
+<canvas id="gps-bg" aria-hidden="true"></canvas>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="#top" aria-label="Home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#1D1D1F"/><circle cx="12" cy="12" r="5.6" fill="none" stroke="#fff" stroke-width="1.4"/><path d="M12 3.6v3M12 17.4v3M3.6 12h3M17.4 12h3" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/><circle cx="12" cy="12" r="1.9" fill="#FF9F0A"/></svg>
+      <span data-site="name">Fleet GPS</span>
+    </a>
+    <nav class="nav-links" id="nav-links" aria-label="Main">
+      <a href="#features">Features</a>
+      <a href="#tracker">Tracker</a>
+      <a href="#app">App</a>
+      <a href="#how">How it works</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en" aria-pressed="true">EN</button><button type="button" data-lang="sq" aria-pressed="false" lang="sq">SQ</button></div>
+    <a class="btn btn-blue" href="#demo">Book a demo</a>
+    <button class="menu-btn" id="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav-links"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path id="menu-icon" d="M3 7h14M3 13h14"/></svg></button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero center">
+    <div class="wrap">
+      <p class="eyebrow">Live fleet tracking</p>
+      <h1 class="h-xl">Every vehicle.<br>Every second.</h1>
+      <p class="sub">Your whole fleet on one live map, accurate to a metre and a half. Set up in an afternoon.</p>
+      <div class="links"><a href="#demo">Book a demo</a><a href="#how">See how it works</a></div>
+
+      <div class="display">
+        <div class="bezel">
+          <div class="screen" id="screen">
+            <canvas id="map" role="img" aria-label="Live map of six vehicles moving around Prishtina"></canvas>
+            <div class="side glass" aria-label="Fleet list">
+              <div class="side-head"><strong>Fleet</strong><span id="side-count">6 vehicles</span></div>
+              <div class="seg" role="group" aria-label="Filter vehicles">
+                <button type="button" data-f="all" aria-pressed="true">All</button>
+                <button type="button" data-f="moving" aria-pressed="false">Moving</button>
+                <button type="button" data-f="stopped" aria-pressed="false">Stopped</button>
+              </div>
+              <ul class="vlist" id="vlist"></ul>
+              <p class="vempty" id="vempty" hidden>No vehicles in this view.</p>
+            </div>
+            <div class="live-pill glass"><i></i><span id="clock">Live</span></div>
+            <button class="show-all glass" id="show-all" type="button" hidden><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M1.5 5V1.5H5M9 1.5h3.5V5M12.5 9v3.5H9M5 12.5H1.5V9"/></svg>Show all vehicles</button>
+            <div class="vcard glass">
+              <div class="vcard-top">
+                <span class="vicon" id="c-icon"></span>
+                <div><div class="vcard-name" id="c-name">Van 204</div><div class="vcard-status" id="c-status">Driving</div></div>
+              </div>
+              <dl class="vstats">
+                <div><dt>Speed</dt><dd id="c-speed">–</dd></div>
+                <div><dt>Today</dt><dd id="c-today">–</dd></div>
+                <div><dt>Fuel</dt><dd id="c-fuel">–</dd></div>
+              </dl>
+            </div>
+          </div>
+        </div>
+        <div class="stand"></div>
+        <div class="foot"></div>
+      </div>
+      <p class="display-note">Live demonstration with simulated vehicles. Select a vehicle on the map or in the list to follow it.</p>
+    </div>
+  </section>
+
+  <section id="locate">
+    <div class="scene" id="locate-scene" style="--beats:5">
+      <div class="scene-pin">
+        <div class="wrap scene-grid">
+          <div>
+            <p class="eyebrow">How GPS works</p>
+            <div class="beats">
+              <div class="beat on"><h2>One satellite.</h2><p>It sends the time. The tracker works out how far away it is, so the van is somewhere on this circle.</p></div>
+              <div class="beat"><h3>A second one.</h3><p>Two circles cross in two places. The van is at one of them.</p></div>
+              <div class="beat"><h3>A third. Found it.</h3><p>Three circles meet at one point. A fourth satellite keeps the clock exact.</p></div>
+              <div class="beat"><h3>Within a metre and a half.</h3><p>Two frequencies at once help the tracker ignore signals that bounce off buildings.</p></div>
+              <div class="beat"><h3>On your map a second later.</h3><p>The position travels over the mobile network. Then it all happens again, every second, for every vehicle.</p></div>
+            </div>
+            <div class="beat-dots"></div>
+          </div>
+          <div class="stage" id="locate-stage">
+            <canvas id="locate-map" role="img" aria-label="Three satellites measure their distance to a van, and the circles meet at its position on the map"></canvas>
+            <div class="fix-chip glass" id="fix-chip" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band center">
+    <div class="wrap">
+      <h2 class="h-lg">Measured, not guessed.</h2>
+      <div class="stats">
+        <div>
+          <div class="stat-pic anim"><svg viewBox="0 0 190 172" role="img" aria-label="The 1.5 metre circle drawn to scale inside a phone's 5 metre circle">
+            <circle cx="95" cy="86" r="82" fill="rgba(0,0,0,.025)" stroke="#B9B9C0" stroke-width="1.5" stroke-dasharray="4 5"/><text x="95" y="30" text-anchor="middle">Phone: about 5 m</text>
+            <circle class="pulse" cx="95" cy="86" r="50" fill="none" stroke="var(--blue)" stroke-width="2"/>
+            <circle cx="95" cy="86" r="25" fill="var(--blue-soft)" stroke="var(--blue)" stroke-width="2.5"/><circle cx="95" cy="86" r="5" fill="var(--blue)"/>
+          </svg></div>
+          <div class="stat-num"><span class="n" data-to="1.5" data-dec="1">1.5</span><small> m</small></div><p class="stat-cap">Typical accuracy, using two satellite frequencies at once.</p>
+        </div>
+        <div>
+          <div class="stat-pic anim"><svg viewBox="0 0 190 172" aria-hidden="true">
+            <circle cx="95" cy="86" r="76" fill="none" stroke="#C7C7CC" stroke-width="9" pathLength="120" stroke-dasharray=".5 1.5"/>
+            <circle class="pulse" cx="95" cy="86" r="58" fill="none" stroke="var(--blue)" stroke-width="3"/>
+            <g class="second"><path d="M95 86V22" stroke="var(--blue)" stroke-width="3.5" stroke-linecap="round"/></g><circle cx="95" cy="86" r="7" fill="var(--blue)"/><circle cx="95" cy="86" r="2.6" fill="#fff"/>
+          </svg></div>
+          <div class="stat-num"><span class="n" data-to="1">1</span><small> sec</small></div><p class="stat-cap">Between position updates, all day and all night.</p>
+        </div>
+        <div>
+          <div class="stat-pic anim" aria-hidden="true"><div class="hours"><div><i></i></div><div><i></i></div><div><i></i></div></div></div>
+          <div class="stat-num"><span class="n" data-to="72">72</span><small> h</small></div><p class="stat-cap">Three full days of driving, stored on the device when there's no signal.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features" class="band grey center">
+    <div class="wrap">
+      <h2 class="h-lg">Everything you need.<br>Nothing you don't.</h2>
+
+      <div class="bento">
+        <article class="tile span2">
+          <h3>Route replay. <span>Rewind any day and watch exactly where each vehicle went, and how fast.</span></h3>
+          <div class="vis">
+            <svg class="art" id="rp-svg" viewBox="0 0 640 272" role="img" aria-label="Replay of a delivery route with three numbered stops and a speed chart below">
+              <defs>
+                <linearGradient id="rg" x1="0" x2="1"><stop offset="0" stop-color="var(--blue-mid)"/><stop offset="1" stop-color="var(--blue)"/></linearGradient>
+                <linearGradient id="sg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--blue)" stop-opacity=".22"/><stop offset="1" stop-color="var(--blue)" stop-opacity="0"/></linearGradient>
+                <clipPath id="rp-clip"><rect x="0" y="0" width="640" height="170" rx="18"/></clipPath>
+              </defs>
+              <g clip-path="url(#rp-clip)">
+                <rect x="0" y="0" width="640" height="170" fill="#F2F0EB"/>
+                <ellipse cx="560" cy="150" rx="70" ry="40" fill="#D3E9C6"/>
+                <path d="M-10 120 C 120 90, 200 150, 330 110 S 520 40, 650 70" stroke="#A9D2F2" stroke-width="16" fill="none"/>
+                <path d="M0 60 H640 M0 140 H640 M160 0 V170 M300 0 V170 M420 0 V170" stroke="#E0DCD3" stroke-width="9" fill="none"/>
+                <path d="M0 60 H640 M0 140 H640 M160 0 V170 M300 0 V170 M420 0 V170" stroke="#fff" stroke-width="6" fill="none"/>
+                <path id="rp-route" d="M60 140 C 120 140, 140 60, 220 60 S 330 140, 420 120 S 540 40, 590 60" stroke="var(--blue-soft)" stroke-width="6" stroke-linecap="round" fill="none"/>
+                <path id="rp-done" d="M60 140 C 120 140, 140 60, 220 60 S 330 140, 420 120 S 540 40, 590 60" stroke="url(#rg)" stroke-width="6" stroke-linecap="round" fill="none"/>
+                <circle cx="60" cy="140" r="8" fill="#34C759" stroke="#fff" stroke-width="3"/>
+                <g id="rp-stops" font-family="-apple-system, 'Inter Tight', sans-serif" font-size="12" font-weight="700" text-anchor="middle"></g>
+                <g id="rp-dot"><circle r="13" fill="rgba(var(--blue-rgb), .18)"/><circle r="8" fill="#fff"/><circle r="5.5" fill="var(--blue)"/></g>
+              </g>
+              <g id="rp-bands"></g>
+              <path id="rp-area" fill="url(#sg)"/>
+              <path id="rp-line" stroke="var(--blue)" stroke-width="2" fill="none" stroke-linejoin="round"/>
+              <line x1="0" y1="262" x2="640" y2="262" stroke="#D2D2D7"/>
+              <line id="rp-cur" y1="186" y2="262" stroke="#1D1D1F" stroke-width="1.5"/>
+              <circle id="rp-cdot" r="4.5" fill="#1D1D1F" stroke="#fff" stroke-width="2"/>
+            </svg>
+            <div class="tile-ctrl">
+              <button class="play-btn" id="rp-play" type="button" aria-label="Play replay"><svg viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path id="rp-icon" d="M3 1.5v11l9-5.5z"/></svg></button>
+              <input type="range" id="rp-scrub" min="0" max="1000" value="0" aria-label="Replay time">
+              <span class="readout" id="rp-read"><b>07:40</b> · 0 km/h</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="tile">
+          <h3>Alerts. <span>Only the ones that matter, the moment they happen.</span></h3>
+          <div class="vis notes" id="notes" role="group" aria-label="Live notifications from the demo fleet"></div>
+        </article>
+
+        <article class="tile">
+          <h3>Geofences. <span>Drag the zone to any site. Know who arrives, leaves or lingers.</span></h3>
+          <div class="vis">
+            <svg class="art" viewBox="0 0 300 200" role="img" aria-label="A vehicle driving through a circular zone" style="cursor:grab;touch-action:pan-y">
+              <rect width="300" height="200" rx="18" fill="#F2F0EB"/>
+              <path d="M0 130 H300 M190 0 V200" stroke="#E0DCD3" stroke-width="13"/>
+              <path d="M0 130 H300 M190 0 V200" stroke="#fff" stroke-width="10"/>
+              <circle id="gf-zone" cx="190" cy="100" r="62" fill="rgba(var(--blue-rgb), .08)" stroke="var(--blue)" stroke-width="2" stroke-dasharray="6 6"/>
+              <g id="gf-pin"><path d="M190 72 c-11 0 -19 8 -19 18 c0 14 19 32 19 32 s19 -18 19 -32 c0 -10 -8 -18 -19 -18z" fill="var(--blue)"/><circle cx="190" cy="90" r="6" fill="#fff"/></g>
+              <g id="gf-car" transform="translate(40 130)"><circle r="10" fill="#fff"/><circle r="7" fill="var(--blue)"/></g>
+            </svg>
+            <div class="tile-ctrl"><span class="zone-chip" id="gf-chip"><i></i><span>Outside the zone</span></span></div>
+            <div class="field-row"><label for="gf-size">Zone size</label><input type="range" id="gf-size" min="36" max="92" value="62"><output id="gf-out" for="gf-size">400 m</output></div>
+          </div>
+        </article>
+
+        <article class="tile">
+          <h3>Driver scores. <span>Fair, clear feedback every week.</span></h3>
+          <div class="vis rings">
+            <div class="seg" role="group" aria-label="Choose a driver" id="drv-seg">
+              <button type="button" data-d="0" aria-pressed="true">Arta</button>
+              <button type="button" data-d="1" aria-pressed="false">Blerim</button>
+              <button type="button" data-d="2" aria-pressed="false">Drita</button>
+            </div>
+            <div class="ring-wrap">
+              <svg viewBox="0 0 156 156" aria-hidden="true">
+                <g fill="none" stroke-width="11" stroke-linecap="round" transform="rotate(-90 78 78)">
+                  <circle cx="78" cy="78" r="69" stroke="#E8F7EC"/>
+                  <circle class="p" id="ring0" cx="78" cy="78" r="69" stroke="#34C759" stroke-dasharray="0 415"/>
+                  <circle cx="78" cy="78" r="55" stroke="var(--blue-faint)"/>
+                  <circle class="p" id="ring1" cx="78" cy="78" r="55" stroke="var(--blue)" stroke-dasharray="0 308"/>
+                  <circle cx="78" cy="78" r="41" stroke="#FFF1DE"/>
+                  <circle class="p" id="ring2" cx="78" cy="78" r="41" stroke="#FF9F0A" stroke-dasharray="0 202"/>
+                </g>
+              </svg>
+              <div class="ring-score"><b id="ring-score">86</b><span>Score</span></div>
+            </div>
+            <ul class="ring-legend" aria-live="polite">
+              <li style="--c:#34C759"><b id="leg0">92%</b><span>Smooth braking</span></li>
+              <li style="--c:var(--blue)"><b id="leg1">88%</b><span>Speed limits</span></li>
+              <li style="--c:#FF9F0A"><b id="leg2">76%</b><span>Low idling</span></li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="tile">
+          <h3>Idle time. <span>See it drop once drivers can see it too.</span></h3>
+          <div class="vis">
+            <div class="seg two" role="group" aria-label="Choose week" id="idle-seg" style="margin-bottom:1.2rem">
+              <button type="button" data-w="0" aria-pressed="false">Week 1</button>
+              <button type="button" data-w="1" aria-pressed="true">Week 4</button>
+            </div>
+            <div class="bars" id="bars" role="img" aria-label="Idle minutes per vehicle per day"></div>
+            <p class="bar-cap" id="bar-cap">Idle minutes per vehicle per day. Example data.</p>
+          </div>
+        </article>
+
+        <article class="tile span3">
+          <div class="tile-row">
+            <h3>Works with what you already use. <span>Send trips, stops and alerts to your systems, or pull them in yourself. Pick one to see the data.</span></h3>
+            <div class="pills" id="pills" role="group" aria-label="Integrations">
+              <button type="button" data-k="rest" aria-pressed="true">REST API</button>
+              <button type="button" data-k="hook" aria-pressed="false">Webhooks</button>
+              <button type="button" data-k="csv" aria-pressed="false">CSV export</button>
+              <button type="button" data-k="mqtt" aria-pressed="false">MQTT</button>
+              <button type="button" data-k="nmea" aria-pressed="false">NMEA 0183</button>
+              <button type="button" data-k="mail" aria-pressed="false">Email reports</button>
+            </div>
+          </div>
+          <pre class="snippet" id="snip" aria-live="polite"></pre>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="tracker" class="dark">
+    <div class="scene" id="tracker-scene" style="--beats:8">
+      <div class="scene-pin">
+        <div class="wrap scene-grid">
+          <div>
+            <p class="eyebrow">The tracker</p>
+            <div class="beats">
+              <div class="beat on"><h2>Small enough to hide. <br>Tough enough to forget.</h2><p>A sealed tracker that fits behind the dashboard, reads the vehicle's own data, and keeps working in heat, cold, dust and rain.</p></div>
+              <div class="beat"><h3>Now take it apart.</h3><p>Five layers. Each one has a single job. Drag to turn it.</p></div>
+              <div class="beat"><h3>The lid.</h3><p>Keeps out dust and water and lets satellite signals straight through.</p></div>
+              <div class="beat"><h3>The antenna.</h3><p>Hears GPS, Galileo, GLONASS and BeiDou on two frequencies at once.</p></div>
+              <div class="beat"><h3>The brain.</h3><p>Works out the position, reads the vehicle's own data and sends both over 4G. With no signal, it stores 72 hours.</p></div>
+              <div class="beat"><h3>The battery.</h3><p>Keeps tracking for 8 hours if the power is cut.</p></div>
+              <div class="beat"><h3>The base.</h3><p>One waterproof plug carries power and vehicle data.</p></div>
+              <div class="beat"><h3>Back together.</h3><p>Ready to fit behind the dashboard in about 30 minutes.</p></div>
+            </div>
+            <div class="beat-dots"></div>
+          </div>
+          <div class="stage" id="x-stage" role="img" aria-label="The tracker, separating into lid, antenna, circuit board, battery and base"><div class="x3d" id="x3d"></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="wrap tracker-specs">
+      <dl class="specs">
+        <div><dt>98 × 62 mm</dt><dd>and 24 mm deep</dd></div>
+        <div><dt>140 g</dt><dd>lighter than a phone</dd></div>
+        <div><dt>IP67</dt><dd>dust-tight, waterproof to 1 m</dd></div>
+        <div><dt>−40 to 85 °C</dt><dd>operating range</dd></div>
+        <div><dt>L1 + L5</dt><dd>dual-band GPS, Galileo, GLONASS, BeiDou</dd></div>
+        <div><dt>4G LTE-M</dt><dd>with automatic 2G fallback</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="app" class="band">
+    <div class="wrap app-row">
+      <div>
+        <p class="eyebrow">For iPhone and Android</p>
+        <h2 class="h-lg">Your fleet.<br>In your pocket.</h2>
+        <p class="sub">Everything on the big screen, made for the small one. This phone works: pick a screen, then tap around.</p>
+        <div class="app-tabs" id="app-tabs" role="group" aria-label="Phone screens">
+          <button type="button" data-s="0" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg><b>The whole fleet, live</b><span>The same six vehicles as the map at the top.</span></button>
+          <button type="button" data-s="1" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg><b>Alerts on your lock screen</b><span>Speeding, arrivals and idling, as they happen.</span></button>
+          <button type="button" data-s="2" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><b>A live ETA for customers</b><span>Send a link. They watch the van arrive.</span></button>
+          <button type="button" data-s="3" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><b>Drivers check in with a tap</b><span>No hardware keys to hand out or lose.</span></button>
+        </div>
+      </div>
+      <div class="phone" role="group" aria-label="Phone app">
+        <div class="phone-screen" id="phone-screen" data-s="0">
+          <div class="island"></div>
+          <div class="statusbar"><span id="p-time">9:41</span><svg viewBox="0 0 44 12" aria-hidden="true"><rect x="0" y="7" width="3" height="5" rx="1" fill="#1D1D1F"/><rect x="5" y="5" width="3" height="7" rx="1" fill="#1D1D1F"/><rect x="10" y="3" width="3" height="9" rx="1" fill="#1D1D1F"/><rect x="15" y="1" width="3" height="11" rx="1" fill="#1D1D1F"/><rect x="23" y="1" width="18" height="10" rx="3" fill="none" stroke="#1D1D1F" stroke-opacity=".4"/><rect x="25" y="3" width="12" height="6" rx="1.5" fill="#1D1D1F"/><rect x="42" y="4.5" width="1.6" height="3" rx=".8" fill="#1D1D1F" fill-opacity=".4"/></svg></div>
+          <div class="scr on">
+          <div class="app-title">Fleet</div>
+          <div class="seg" role="group" aria-label="Filter vehicles in app">
+            <button type="button" data-f="all" aria-pressed="true">All</button>
+            <button type="button" data-f="moving" aria-pressed="false">Moving</button>
+            <button type="button" data-f="stopped" aria-pressed="false">Stopped</button>
+          </div>
+          <ul class="ios-list" id="plist"></ul>
+          <p class="ios-foot" id="p-foot">Updated just now</p>
+          </div>
+          <div class="scr lock"><div class="day" id="lock-day"></div><div class="clock" id="lock-clock">9:41</div><div class="notes" id="lock-notes"></div></div>
+          <div class="scr eta">
+            <svg viewBox="0 0 278 392" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="278" height="392" fill="#F2F0EB"/><ellipse cx="40" cy="250" rx="58" ry="44" fill="#D3E9C6"/><path d="M-10 130C70 120 90 190 290 170" stroke="#A9D2F2" stroke-width="18" fill="none"/><path d="M60-10V400M150-10V400M232-10V400M-10 80H290M-10 214H290M-10 300H290" stroke="#E0DCD3" stroke-width="11"/><path d="M60-10V400M150-10V400M232-10V400M-10 80H290M-10 214H290M-10 300H290" stroke="#fff" stroke-width="8"/>
+              <path id="eta-path" d="M60 330V230Q60 214 76 214H134Q150 214 150 198V96Q150 80 166 80H222" fill="none" stroke="var(--blue)" stroke-width="6" stroke-linecap="round"/><g transform="translate(228 80)"><path d="M0-34c-10 0-17 7-17 16C-17-5 0 10 0 10S17-5 17-18c0-9-7-16-17-16z" fill="#1D1D1F"/><circle cy="-18" r="6" fill="#fff"/></g><g id="eta-van"><circle r="17" fill="rgba(var(--blue-rgb),.2)"/><circle r="11" fill="#fff"/><circle r="8" fill="var(--blue)"/></g></svg>
+            <div class="eta-card"><strong id="eta-min"></strong><p id="eta-text"></p><div class="eta-bar"><i id="eta-bar"></i></div><div class="eta-who"><span class="vicon" id="eta-icon"></span><span id="eta-who"></span></div></div>
+          </div>
+          <div class="scr">
+            <div id="ci-form"><h4>Hello, Arta.</h4><small>Which vehicle are you taking today?</small><div class="pick" id="ci-pick" role="group" aria-label="Vehicle"></div></div>
+            <div class="checked" id="ci-done" hidden><div class="done-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h4 id="ci-title"></h4><small>Drive safely. Your trip starts by itself.</small></div>
+            <div class="checkin"><button class="btn btn-blue" id="ci-btn" type="button"></button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how" class="band grey center">
+    <div class="wrap">
+      <h2 class="h-lg">Up and running<br>by this afternoon.</h2>
+      <div class="steps">
+        <article class="step"><div class="step-pic anim"><svg viewBox="0 0 320 176" aria-hidden="true"><rect x="196" y="46" width="70" height="84" rx="16" fill="#D2D2D7"/><rect x="190" y="70" width="14" height="36" rx="4" fill="#8E8E93"/><path d="M212 66h38M212 80h38M212 94h24" stroke="#fff" stroke-width="5" stroke-linecap="round"/><g class="plug-in"><rect x="52" y="54" width="104" height="68" rx="17" fill="#2B2B2F"/><rect x="52" y="54" width="104" height="60" rx="17" fill="#44444A"/><circle cx="104" cy="84" r="11" fill="none" stroke="#8E8E93" stroke-width="2"/><circle cx="104" cy="84" r="3" fill="#FF9F0A"/><path d="M156 88h16" stroke="#2B2B2F" stroke-width="9"/><rect x="170" y="74" width="24" height="28" rx="5" fill="#1D1D1F"/><g class="lit"><circle cx="140" cy="69" r="9" fill="#34C759" opacity=".3"/><circle cx="140" cy="69" r="4" fill="#34C759"/></g></g></svg></div><div class="step-text"><h3 data-n="1">Plug it in.</h3><p>The tracker fits behind the dashboard and connects to the vehicle's power and data. About 30 minutes per vehicle.</p></div></article>
+        <article class="step"><div class="step-pic anim"><svg viewBox="0 0 320 176" aria-hidden="true"><g stroke="var(--blue)" stroke-width="2.5" fill="none" stroke-linecap="round"><path class="beam" d="M66 40L142 116"/><path class="beam" d="M160 24V112"/><path class="beam" d="M254 40L178 116"/></g><g fill="#1D1D1F"><g transform="translate(62 36) rotate(-28)"><rect x="-6" y="-8" width="12" height="16" rx="3"/><path d="M-24-5h15V5h-15zM9-5h15V5H9z" fill="var(--blue)"/></g><g transform="translate(160 20)"><rect x="-6" y="-8" width="12" height="16" rx="3"/><path d="M-24-5h15V5h-15zM9-5h15V5H9z" fill="var(--blue)"/></g><g transform="translate(258 36) rotate(28)"><rect x="-6" y="-8" width="12" height="16" rx="3"/><path d="M-24-5h15V5h-15zM9-5h15V5H9z" fill="var(--blue)"/></g></g><circle class="pulse" cx="160" cy="136" r="36" fill="none" stroke="var(--blue)" stroke-width="2"/><rect x="118" y="112" width="84" height="50" rx="14" fill="#2B2B2F"/><rect x="118" y="112" width="84" height="44" rx="14" fill="#44444A"/><circle cx="188" cy="124" r="8" fill="#34C759" opacity=".3"/><circle cx="188" cy="124" r="3.6" fill="#34C759"/></svg></div><div class="step-text"><h3 data-n="2">Switch it on.</h3><p>It finds satellites in seconds and starts reporting over the built-in mobile connection. No SIM cards to buy.</p></div></article>
+        <article class="step"><div class="step-pic anim"><svg viewBox="0 0 320 176" aria-hidden="true"><rect x="70" y="24" width="180" height="116" rx="11" fill="#1D1D1F"/><rect x="77" y="31" width="166" height="102" rx="5" fill="#F2F0EB"/><path d="M40 140h240l-10 13a8 8 0 0 1-6 3H56a8 8 0 0 1-6-3z" fill="#C7C7CC"/><ellipse cx="214" cy="54" rx="20" ry="14" fill="#D3E9C6"/><path d="M77 104C120 92 150 118 243 100" stroke="#A9D2F2" stroke-width="8" fill="none"/><path d="M77 78L243 58M128 31l22 102M196 31l-8 102" stroke="#fff" stroke-width="6"/><g fill="var(--blue)" stroke="#fff" stroke-width="3"><circle class="drive-a" cx="96" cy="76" r="7"/><circle class="drive-b" cx="131" cy="46" r="7"/><circle class="drive-c" cx="226" cy="92" r="7"/></g></svg></div><div class="step-text"><h3 data-n="3">Open the map.</h3><p>Sign in on any browser or phone. Your vehicles are already there, moving.</p></div></article>
+      </div>
+    </div>
+  </section>
+
+  <section id="pricing" class="band center">
+    <div class="wrap">
+      <h2 class="h-lg">Simple pricing.</h2>
+      <p class="sub" style="margin-top:1rem">One price per vehicle. No setup fees, no long contracts.</p>
+      <div class="plans">
+        <article class="plan">
+          <h3>Fleet</h3>
+          <div class="price"><span id="plan-price">€9</span><small> per vehicle / month</small></div>
+          <ul>
+            <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg>Live map with 1-second updates</li>
+            <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg>12 months of route replay</li>
+            <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg>Geofences, alerts and driver scores</li>
+            <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg>iPhone and Android apps</li>
+          </ul>
+          <a class="btn btn-blue" href="#demo">Book a demo</a>
+        </article>
+        <article class="plan">
+          <h3>Enterprise</h3>
+          <div class="price">Let's talk</div>
+          <ul>
+            <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg>Everything in Fleet</li>
+            <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg>API, webhooks and data export</li>
+            <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg>Single sign-on and user roles</li>
+            <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg>A dedicated account manager</li>
+          </ul>
+          <a class="btn btn-line" href="#demo">Contact sales</a>
+        </article>
+      </div>
+      <div class="calc">
+        <div class="calc-top">
+          <label for="calc-n">How many vehicles?</label>
+          <div class="seg" id="calc-plan" role="group" aria-label="Contract"><button type="button" data-y="0" aria-pressed="true">Month to month</button><button type="button" data-y="1" aria-pressed="false">3-year plan</button></div>
+        </div>
+        <div class="field-row"><input type="range" id="calc-n" min="1" max="250" value="40"><output id="calc-n-out" for="calc-n">40</output></div>
+        <div class="fleet-dots" id="fleet-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+        <dl class="calc-out" aria-live="polite">
+          <div><dt>Per month</dt><dd id="calc-m">€360</dd></div>
+          <div><dt>Per year</dt><dd id="calc-y">€4,320</dd></div>
+          <div><dt>Trackers, once</dt><dd id="calc-t">€3,560</dd></div>
+        </dl>
+      </div>
+      <p class="plan-note">Tracker €89 per vehicle, or included free on a 3-year plan. Prices exclude VAT.</p>
+    </div>
+  </section>
+
+  <section id="faq" class="band grey center">
+    <div class="wrap">
+      <h2 class="h-lg">Questions? Answers.</h2>
+      <div class="faq">
+        <details open><summary>Do I need to buy trackers?</summary><p>Yes, one per vehicle. Each tracker is €89, or included on a 3-year plan. Fitting takes about 30 minutes, and our partners can do it at your depot.</p></details>
+        <details><summary>What happens in tunnels or without mobile signal?</summary><p>The tracker keeps recording. It stores up to 72 hours of driving and uploads it in order as soon as the signal returns, so there are no gaps in the history.</p></details>
+        <details><summary>Can drivers have privacy outside working hours?</summary><p>Yes. With privacy mode on, trips outside the hours you set are recorded as distance only, without location.</p></details>
+        <details><summary>Where is our data stored?</summary><p>In data centres inside the EU. It's encrypted in transit and at rest, and you choose how long it's kept.</p></details>
+        <details><summary>Can we try it before we commit?</summary><p>Yes. We send three trackers for a free 30-day trial. If it isn't right for you, send them back.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section id="yours" class="band center">
+    <div class="wrap">
+      <h2 class="h-lg">Your name.<br>Your colour.</h2>
+      <p class="sub" style="margin-top:1rem">The whole site changes as you type. Watch the top bar.</p>
+      <div class="yours">
+        <input id="yours-name" type="text" maxlength="22" placeholder="Company name" aria-label="Company name" autocomplete="organization" spellcheck="false">
+        <div class="swatches" id="swatches" role="group" aria-label="Colour"></div>
+        <div class="yours-actions">
+          <button class="btn btn-blue" id="yours-top" type="button">See it from the top</button>
+          <button class="btn btn-line" id="yours-copy" type="button">Copy link</button>
+          <button class="btn btn-plain" id="yours-reset" type="button">Reset</button>
+        </div>
+        <p class="yours-msg" id="yours-msg" role="status"></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="demo" class="band grey center">
+    <div class="wrap">
+      <h2 class="h-lg">See it with<br>your own fleet.</h2>
+      <p class="sub" style="margin-top:1rem">Leave your email and we'll set up a free 30-day trial with three trackers.</p>
+      <form class="cta-form" id="cta-form" novalidate>
+        <label for="cta-email" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Work email</label>
+        <input id="cta-email" type="email" placeholder="Work email" autocomplete="email" required>
+        <input type="checkbox" id="cta-trap" name="botcheck" tabindex="-1" autocomplete="off" aria-hidden="true" style="display:none">
+        <button class="btn btn-blue" type="submit">Book a demo</button>
+      </form>
+      <p class="cta-msg" id="cta-msg" role="status"></p>
+      <p class="cta-note" id="cta-note" hidden>We use your email only to answer this request.</p>
+    </div>
+    <div class="road anim" id="road" aria-hidden="true">
+      <div class="ride " style="--t:26s;--d:-0.08;--at:8" data-v="4"><b></b><svg viewBox="0 0 150 66" aria-hidden="true"><rect x="3" y="4" width="96" height="48" rx="5" fill="#FFFFFF"/><path d="M103 18h20c5 0 8 2 11 6l9 13c2 2 3 5 3 8v7H103z" fill="#3A3A3F"/><path d="M110 24h12c3 0 5 1 7 4l6 10h-25z" fill="#BFD3E4"/><g fill="#1D1D1F"><circle cx="24" cy="56" r="9"/><circle cx="46" cy="56" r="9"/><circle cx="122" cy="56" r="9"/></g><g fill="#C7C7CC"><circle cx="24" cy="56" r="4"/><circle cx="46" cy="56" r="4"/><circle cx="122" cy="56" r="4"/></g></svg></div>
+      <div class="ride " style="--t:26s;--d:-0.42;--at:42" data-v="0"><b></b><svg viewBox="0 0 118 56" aria-hidden="true"><path d="M4 12a6 6 0 0 1 6-6h62c6 0 11 2 15 7l11 13 11 4a8 8 0 0 1 5 7v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="var(--blue)"/><path d="M70 12h4c4 0 7 1 10 5l8 10H70z" fill="#BFD3E4"/><path d="M62 10v36" stroke="rgba(0,0,0,.14)" stroke-width="1.5"/><g fill="#1D1D1F"><circle cx="28" cy="47" r="9"/><circle cx="92" cy="47" r="9"/></g><g fill="#C7C7CC"><circle cx="28" cy="47" r="4"/><circle cx="92" cy="47" r="4"/></g><rect x="108" y="33" width="5" height="5" rx="2" fill="#FFD479"/></svg></div>
+      <div class="ride " style="--t:26s;--d:-0.76;--at:76" data-v="3"><b></b><svg viewBox="0 0 112 44" aria-hidden="true"><path d="M6 25c0-4 3-6 7-7l12-2 14-10c3-2 6-3 10-3h16c5 0 9 2 12 5l9 9 14 3c5 1 8 4 8 9v4a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z" fill="#3A3A3F"/><path d="M33 16l10-7c2-1 4-2 6-2h6v9zM59 7h6c4 0 6 1 9 4l5 5H59z" fill="#BFD3E4"/><g fill="#1D1D1F"><circle cx="28" cy="35" r="8"/><circle cx="84" cy="35" r="8"/></g><g fill="#C7C7CC"><circle cx="28" cy="35" r="3.5"/><circle cx="84" cy="35" r="3.5"/></g></svg></div>
+      <div class="ride near" style="--t:21s;--d:-0.2;--at:16" data-v="5"><b></b><svg viewBox="0 0 112 44" aria-hidden="true"><path d="M6 25c0-4 3-6 7-7l12-2 14-10c3-2 6-3 10-3h16c5 0 9 2 12 5l9 9 14 3c5 1 8 4 8 9v4a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z" fill="var(--blue)"/><path d="M33 16l10-7c2-1 4-2 6-2h6v9zM59 7h6c4 0 6 1 9 4l5 5H59z" fill="#BFD3E4"/><g fill="#1D1D1F"><circle cx="28" cy="35" r="8"/><circle cx="84" cy="35" r="8"/></g><g fill="#C7C7CC"><circle cx="28" cy="35" r="3.5"/><circle cx="84" cy="35" r="3.5"/></g></svg></div>
+      <div class="ride near" style="--t:21s;--d:-0.55;--at:50" data-v="1"><b></b><svg viewBox="0 0 150 66" aria-hidden="true"><rect x="3" y="4" width="96" height="48" rx="5" fill="var(--blue)"/><path d="M103 18h20c5 0 8 2 11 6l9 13c2 2 3 5 3 8v7H103z" fill="#3A3A3F"/><path d="M110 24h12c3 0 5 1 7 4l6 10h-25z" fill="#BFD3E4"/><g fill="#1D1D1F"><circle cx="24" cy="56" r="9"/><circle cx="46" cy="56" r="9"/><circle cx="122" cy="56" r="9"/></g><g fill="#C7C7CC"><circle cx="24" cy="56" r="4"/><circle cx="46" cy="56" r="4"/><circle cx="122" cy="56" r="4"/></g></svg></div>
+      <div class="ride near" style="--t:21s;--d:-0.88;--at:82" data-v="2"><b></b><svg viewBox="0 0 118 56" aria-hidden="true"><path d="M4 12a6 6 0 0 1 6-6h62c6 0 11 2 15 7l11 13 11 4a8 8 0 0 1 5 7v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="#FFFFFF"/><path d="M70 12h4c4 0 7 1 10 5l8 10H70z" fill="#BFD3E4"/><path d="M62 10v36" stroke="rgba(0,0,0,.14)" stroke-width="1.5"/><g fill="#1D1D1F"><circle cx="28" cy="47" r="9"/><circle cx="92" cy="47" r="9"/></g><g fill="#C7C7CC"><circle cx="28" cy="47" r="4"/><circle cx="92" cy="47" r="4"/></g><rect x="108" y="33" width="5" height="5" rx="2" fill="#FFD479"/></svg></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-cols">
+      <div class="foot-about"><a class="logo" href="#top"><span data-site="name">Fleet GPS</span></a><p>Live vehicle tracking for businesses with vans, trucks and cars.</p></div>
+      <div><h4>Product</h4><ul><li><a href="#features">Features</a></li><li><a href="#tracker">Tracker</a></li><li><a href="#app">Mobile app</a></li></ul></div>
+      <div><h4>Get started</h4><ul><li><a href="#how">How it works</a></li><li><a href="#pricing">Pricing</a></li><li><a href="#faq">FAQ</a></li><li><a href="#demo">Book a demo</a></li></ul></div>
+    </div>
+    <p class="foot-base">Website concept. Vehicles, prices, scores and specifications are examples.</p>
+  </div>
+</footer>
+<nav class="rail" id="rail" aria-label="Page route"><div class="rail-line"><div class="rail-done" id="rail-done"></div></div><div class="rail-car" id="rail-car"><span id="rail-label">Start</span></div></nav>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => document.querySelectorAll(s);
+  /* ---------- Site settings: change these to make it yours ---------- */
+  const SITE = {
+    name: 'Fleet GPS',   // shown in the navigation, footer, notifications and browser tab
+    monthly: 9,          // plan price per vehicle per month
+    tracker: 89,         // one-off price per tracker
+    currency: 'EUR',
+    formKey: '',         // Web3Forms access key: demo requests go to the email it belongs to. Empty = nothing is sent
+    formUrl: 'https://api.web3forms.com/submit',
+    customise: true,     // the "Your name. Your colour." section; set to false once the site belongs to one company
+  };
+  const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: SITE.currency, maximumFractionDigits: 0 });
+  const prices = (s) => s.replace(/€89\b/g, eur.format(SITE.tracker)).replace(/€9\b/g, eur.format(SITE.monthly));
+  let BLUE = getComputedStyle(document.documentElement).getPropertyValue('--blue-rgb').trim();
+  const showName = () => document.querySelectorAll('[data-site="name"]').forEach((el) => { el.textContent = SITE.name; });
+  showName();
+  const esc = (t) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const params = new URLSearchParams(location.search);
+
+  const TAU = Math.PI * 2;
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const hhmm = (d = new Date()) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const onView = (el, cb, threshold = 0.2) => {
+    if (!('IntersectionObserver' in window)) { cb(true); return; }
+    new IntersectionObserver(([en]) => cb(en.isIntersecting), { threshold }).observe(el);
+  };
+
+  /* ---------- Language: English / Albanian ---------- */
+  const SQ = {
+    'Features': 'Veçoritë', 'Tracker': 'Pajisja', 'App': 'Aplikacioni', 'How it works': 'Si funksionon', 'Pricing': 'Çmimet', 'FAQ': 'Pyetje',
+    'Book a demo': 'Rezervoni një demo', 'Every vehicle.': 'Çdo automjet.', 'Every second.': 'Çdo sekondë.',
+    'Your whole fleet on one live map, accurate to a metre and a half. Set up in an afternoon.': 'Gjithë flota juaj në një hartë të drejtpërdrejtë, me saktësi deri në një metër e gjysmë. Gati brenda një pasditeje.',
+    'See how it works': 'Shihni si funksionon', 'Fleet': 'Flota', 'All': 'Të gjitha', 'Moving': 'Në lëvizje', 'Stopped': 'Të ndalura',
+    'No vehicles in this view.': 'Asnjë automjet në këtë pamje.', 'Live': 'Drejtpërdrejt', 'Show all vehicles': 'Shfaq të gjitha automjetet',
+    'Speed': 'Shpejtësia', 'Today': 'Sot', 'Fuel': 'Karburanti',
+    'Live demonstration with simulated vehicles. Select a vehicle on the map or in the list to follow it.': 'Demonstrim i drejtpërdrejtë me automjete të simuluara. Zgjidhni një automjet në hartë ose në listë për ta ndjekur.',
+    'Measured, not guessed.': 'E matur, jo e hamendësuar.', 'Phone: about 5 m': 'Telefoni: rreth 5 m', 'sec': 'sek', 'h': 'orë',
+    'Typical accuracy, using two satellite frequencies at once.': 'Saktësi tipike, me dy frekuenca satelitore njëkohësisht.',
+    'Between position updates, all day and all night.': 'Ndërmjet përditësimeve të pozicionit, ditë e natë.',
+    "Three full days of driving, stored on the device when there's no signal.": 'Tri ditë të plota udhëtimi, të ruajtura në pajisje kur nuk ka sinjal.',
+    'Everything you need.': 'Gjithçka që ju nevojitet.', "Nothing you don't.": 'Asgjë më tepër.',
+    'Route replay.': 'Riprodhimi i rrugës.', 'Rewind any day and watch exactly where each vehicle went, and how fast.': 'Kthehuni te çdo ditë dhe shihni saktësisht ku shkoi secili automjet dhe me çfarë shpejtësie.',
+    'Alerts.': 'Njoftimet.', 'Only the ones that matter, the moment they happen.': 'Vetëm ato që kanë rëndësi, në çastin kur ndodhin.',
+    'Geofences.': 'Zonat gjeografike.', 'Drag the zone to any site. Know who arrives, leaves or lingers.': 'Tërhiqeni zonën te çdo lokacion. Dini kush mbërrin, kush largohet e kush vonohet.',
+    'Outside the zone': 'Jashtë zonës', 'Zone size': 'Madhësia e zonës',
+    'Driver scores.': 'Vlerësimi i shoferëve.', 'Fair, clear feedback every week.': 'Vlerësim i drejtë dhe i qartë çdo javë.', 'Score': 'Pikët',
+    'Smooth braking': 'Frenim i butë', 'Speed limits': 'Kufijtë e shpejtësisë', 'Low idling': 'Pak ralanti',
+    'Idle time.': 'Koha në ralanti.', 'See it drop once drivers can see it too.': 'Shihni si bie kur edhe shoferët e shohin.',
+    'Week 1': 'Java 1', 'Week 4': 'Java 4',
+    'Works with what you already use.': 'Punon me atë që tashmë përdorni.',
+    'Send trips, stops and alerts to your systems, or pull them in yourself. Pick one to see the data.': 'Dërgoni udhëtimet, ndalesat dhe njoftimet në sistemet tuaja, ose merrini vetë. Zgjidhni një për të parë të dhënat.',
+    'CSV export': 'Eksport CSV', 'Email reports': 'Raporte me email',
+    'Small enough to hide.': 'Aq i vogël sa të fshihet.', 'Tough enough to forget.': 'Aq i fortë sa ta harroni.',
+    "A sealed tracker that fits behind the dashboard, reads the vehicle's own data, and keeps working in heat, cold, dust and rain.": 'Një pajisje e mbyllur hermetikisht që vendoset pas panelit, lexon të dhënat e vetë automjetit dhe punon në vapë, të ftohtë, pluhur e shi.',
+    'and 24 mm deep': 'dhe 24 mm i trashë', 'lighter than a phone': 'më i lehtë se një telefon',
+    'dust-tight, waterproof to 1 m': 'i mbrojtur nga pluhuri dhe uji deri në 1 m', '−40 to 85 °C': '−40 deri 85 °C', 'operating range': 'temperatura e punës',
+    'dual-band GPS, Galileo, GLONASS, BeiDou': 'GPS me dy breza, Galileo, GLONASS, BeiDou', 'with automatic 2G fallback': 'me kalim automatik në 2G',
+    'For iPhone and Android': 'Për iPhone dhe Android', 'Your fleet.': 'Flota juaj.', 'In your pocket.': 'Në xhepin tuaj.',
+    'Everything on the big screen, made for the small one. This phone works: pick a screen, then tap around.': 'Gjithçka nga ekrani i madh, e përshtatur për të voglin. Ky telefon punon: zgjidhni një ekran dhe provojeni.',
+    'The whole fleet, live': 'E gjithë flota, drejtpërdrejt',
+    'A live ETA for customers': 'Koha e mbërritjes për klientët',
+    'Drivers check in with a tap': 'Shoferët identifikohen me një prekje',
+    'Updated just now': 'Përditësuar tani',
+    'Replay of a delivery route with three numbered stops and a speed chart below': 'Riprodhim i një rruge dërgese me tri ndalesa të numëruara dhe grafik shpejtësie', 'Live notifications from the demo fleet': 'Njoftime të drejtpërdrejta nga flota demo', 'A vehicle driving through a circular zone': 'Një automjet që kalon nëpër një zonë rrethore', 'Idle minutes per vehicle per day': 'Minuta në ralanti për automjet në ditë', 'The tracker, separating into lid, antenna, circuit board, battery and base': 'Pajisja e ndarë në kapak, antenë, pllakë elektronike, bateri dhe bazë', 'Three satellites measure their distance to a van, and the circles meet at its position on the map': 'Tre satelitë matin largësinë deri te një furgon dhe rrathët takohen në pozicionin e tij në hartë', 'Step': 'Hapi',
+    'How GPS works': 'Si funksionon GPS-i', 'One satellite.': 'Një satelit.', 'It sends the time. The tracker works out how far away it is, so the van is somewhere on this circle.': 'Sateliti dërgon kohën. Pajisja llogarit sa larg është ai, prandaj furgoni ndodhet diku në këtë rreth.',
+    'A second one.': 'Një i dytë.', 'Two circles cross in two places. The van is at one of them.': 'Dy rrathë priten në dy vende. Furgoni është në njërin prej tyre.',
+    'A third. Found it.': 'Një i tretë. U gjet.', 'Three circles meet at one point. A fourth satellite keeps the clock exact.': 'Tre rrathë takohen në një pikë. Sateliti i katërt e mban orën të saktë.',
+    'Within a metre and a half.': 'Brenda një metri e gjysmë.', 'Two frequencies at once help the tracker ignore signals that bounce off buildings.': 'Dy frekuenca njëkohësisht e ndihmojnë pajisjen t’i shpërfillë sinjalet që kthehen nga ndërtesat.',
+    'On your map a second later.': 'Në hartën tuaj një sekondë më vonë.', 'The position travels over the mobile network. Then it all happens again, every second, for every vehicle.': 'Pozicioni udhëton përmes rrjetit mobil. Pastaj gjithçka përsëritet, çdo sekondë, për çdo automjet.',
+    'Now take it apart.': 'Tani e zbërthejmë.', 'Five layers. Each one has a single job. Drag to turn it.': 'Pesë shtresa. Secila ka një detyrë të vetme. Tërhiqeni për ta rrotulluar.',
+    'The lid.': 'Kapaku.', 'Keeps out dust and water and lets satellite signals straight through.': 'Ndal pluhurin dhe ujin, por i lë sinjalet satelitore të kalojnë lirshëm.',
+    'The antenna.': 'Antena.', 'Hears GPS, Galileo, GLONASS and BeiDou on two frequencies at once.': 'Kap GPS, Galileo, GLONASS dhe BeiDou në dy frekuenca njëkohësisht.',
+    'The brain.': 'Truri.', "Works out the position, reads the vehicle's own data and sends both over 4G. With no signal, it stores 72 hours.": 'Llogarit pozicionin, lexon të dhënat e automjetit dhe i dërgon përmes 4G. Pa sinjal, ruan 72 orë.',
+    'The battery.': 'Bateria.', 'Keeps tracking for 8 hours if the power is cut.': 'Vazhdon gjurmimin për 8 orë nëse ndërpritet rryma.',
+    'The base.': 'Baza.', 'One waterproof plug carries power and vehicle data.': 'Një spinë e vetme e papërshkueshme nga uji sjell rrymën dhe të dhënat e automjetit.',
+    'Back together.': 'Sërish një copë.', 'Ready to fit behind the dashboard in about 30 minutes.': 'Gati për montim pas panelit për rreth 30 minuta.', 'Up and running': 'Gati për punë', 'by this afternoon.': 'që këtë pasdite.',
+    'Plug it in.': 'Lidheni.', "The tracker fits behind the dashboard and connects to the vehicle's power and data. About 30 minutes per vehicle.": 'Pajisja vendoset pas panelit dhe lidhet me rrymën dhe të dhënat e automjetit. Rreth 30 minuta për automjet.',
+    'Switch it on.': 'Ndizeni.', 'It finds satellites in seconds and starts reporting over the built-in mobile connection. No SIM cards to buy.': 'Gjen satelitët brenda sekondave dhe fillon të raportojë përmes lidhjes mobile të integruar. Nuk ju duhen karta SIM.',
+    'Open the map.': 'Hapni hartën.', 'Sign in on any browser or phone. Your vehicles are already there, moving.': 'Hyni nga çdo shfletues ose telefon. Automjetet tuaja janë aty, në lëvizje.',
+    'Simple pricing.': 'Çmime të thjeshta.', 'One price per vehicle. No setup fees, no long contracts.': 'Një çmim për automjet. Pa tarifa instalimi, pa kontrata të gjata.',
+    'per vehicle / month': 'për automjet / muaj', 'Live map with 1-second updates': 'Hartë e drejtpërdrejtë, përditësim çdo sekondë',
+    '12 months of route replay': '12 muaj riprodhim i rrugëve', 'Geofences, alerts and driver scores': 'Zona gjeografike, njoftime dhe vlerësim i shoferëve',
+    'iPhone and Android apps': 'Aplikacione për iPhone dhe Android', 'Enterprise': 'Ndërmarrje', "Let's talk": 'Le të flasim',
+    'Everything in Fleet': 'Gjithçka nga plani Flota', 'API, webhooks and data export': 'API, webhooks dhe eksport të dhënash',
+    'Single sign-on and user roles': 'Hyrje e njëfishtë (SSO) dhe role përdoruesish', 'A dedicated account manager': 'Menaxher i dedikuar i llogarisë',
+    'Contact sales': 'Kontaktoni shitjet', 'How many vehicles?': 'Sa automjete keni?', 'Per month': 'Në muaj', 'Per year': 'Në vit', 'Trackers, once': 'Pajisjet, një herë',
+    'Tracker €89 per vehicle, or included free on a 3-year plan. Prices exclude VAT.': 'Pajisja €89 për automjet, ose falas me planin 3-vjeçar. Çmimet janë pa TVSH.',
+    'Questions? Answers.': 'Pyetje? Përgjigje.', 'Do I need to buy trackers?': 'A duhet të blej pajisje?',
+    'Yes, one per vehicle. Each tracker is €89, or included on a 3-year plan. Fitting takes about 30 minutes, and our partners can do it at your depot.': 'Po, një për automjet. Çdo pajisje kushton €89, ose përfshihet në planin 3-vjeçar. Montimi zgjat rreth 30 minuta dhe partnerët tanë mund ta bëjnë në depon tuaj.',
+    'What happens in tunnels or without mobile signal?': 'Çfarë ndodh në tunele ose pa sinjal mobil?',
+    'The tracker keeps recording. It stores up to 72 hours of driving and uploads it in order as soon as the signal returns, so there are no gaps in the history.': 'Pajisja vazhdon të regjistrojë. Ruan deri në 72 orë udhëtim dhe i ngarkon me radhë sapo kthehet sinjali, kështu që historiku nuk ka boshllëqe.',
+    'Can drivers have privacy outside working hours?': 'A kanë shoferët privatësi jashtë orarit të punës?',
+    'Yes. With privacy mode on, trips outside the hours you set are recorded as distance only, without location.': 'Po. Me modalitetin e privatësisë, udhëtimet jashtë orarit që caktoni regjistrohen vetëm si distancë, pa lokacion.',
+    'Where is our data stored?': 'Ku ruhen të dhënat tona?',
+    "In data centres inside the EU. It's encrypted in transit and at rest, and you choose how long it's kept.": 'Në qendra të dhënash brenda BE-së. Të dhënat enkriptohen gjatë transmetimit dhe në ruajtje, dhe ju zgjidhni sa kohë ruhen.',
+    'Can we try it before we commit?': 'A mund ta provojmë para se të vendosim?',
+    "Yes. We send three trackers for a free 30-day trial. If it isn't right for you, send them back.": 'Po. Ju dërgojmë tri pajisje për një provë falas 30-ditore. Nëse nuk ju përshtatet, na i ktheni.',
+    'See it with': 'Shiheni me', 'your own fleet.': 'flotën tuaj.',
+    "Leave your email and we'll set up a free 30-day trial with three trackers.": 'Lini emailin tuaj dhe ne do t’ju përgatisim një provë falas 30-ditore me tri pajisje.',
+    'Work email': 'Emaili i punës', 'We use your email only to answer this request.': 'E përdorim emailin tuaj vetëm për t’iu përgjigjur kësaj kërkese.', 'Product': 'Produkti', 'Mobile app': 'Aplikacioni mobil', 'Get started': 'Fillimi',
+    'Live vehicle tracking for businesses with vans, trucks and cars.': 'Gjurmim i drejtpërdrejtë i automjeteve për biznese me furgonë, kamionë dhe vetura.',
+    'Website concept. Vehicles, prices, scores and specifications are examples.': 'Koncept uebfaqeje. Automjetet, çmimet, vlerësimet dhe specifikimet janë shembuj.',
+    'Live fleet tracking': 'Gjurmim i drejtpërdrejtë i flotës', 'The tracker': 'Pajisja', 'Skip to content': 'Kalo te përmbajtja', 'Menu': 'Menyja',
+    'Your name.': 'Emri juaj.', 'Your colour.': 'Ngjyra juaj.', 'The whole site changes as you type. Watch the top bar.': 'E gjithë faqja ndryshon ndërsa shkruani. Shikoni shiritin lart.',
+    'Company name': 'Emri i kompanisë', 'Colour': 'Ngjyra', 'See it from the top': 'Shiheni nga fillimi', 'Copy link': 'Kopjo linkun', 'Reset': 'Rikthe', 'Make it yours': 'Bëjeni tuajën',
+    'Link copied. Anyone who opens it sees your version.': 'Linku u kopjua. Kushdo që e hap e sheh versionin tuaj.', 'Copy this link:': 'Kopjoni këtë link:',
+    'Blue': 'E kaltër', 'Green': 'E gjelbër', 'Red': 'E kuqe', 'Orange': 'Portokalli', 'Purple': 'Vjollcë', 'Black': 'E zezë', 'Any colour': 'Ngjyrë tjetër',
+    'The same six vehicles as the map at the top.': 'Të njëjtat gjashtë automjete si në hartën në krye.', 'Alerts on your lock screen': 'Njoftime në ekranin e kyçur', 'Speeding, arrivals and idling, as they happen.': 'Tejkalime, mbërritje dhe ralanti, në çastin që ndodhin.',
+    'Send a link. They watch the van arrive.': 'Dërgoni një link. Ata e shohin furgonin duke mbërritur.', 'No hardware keys to hand out or lose.': 'Pa çelësa për t’i ndarë apo humbur.', 'Phone screens': 'Ekranet e telefonit',
+    'Hello, Arta.': 'Përshëndetje, Arta.', 'Which vehicle are you taking today?': 'Cilin automjet e merrni sot?', 'Drive safely. Your trip starts by itself.': 'Rrugë të mbarë. Udhëtimi fillon vetë.', 'Vehicle': 'Automjeti',
+    'Month to month': 'Muaj pas muaji', '3-year plan': 'Plan 3-vjeçar', 'Contract': 'Kontrata', "The 1.5 metre circle drawn to scale inside a phone's 5 metre circle": 'Rrethi prej 1.5 metrash në shkallë, brenda rrethit prej 5 metrash të telefonit',
+    // labels for screen readers
+    'Home': 'Ballina', 'Main': 'Kryesore', 'Live map of six vehicles moving around Prishtina': 'Hartë e drejtpërdrejtë me gjashtë automjete që lëvizin nëpër Prishtinë',
+    'Fleet list': 'Lista e flotës', 'Filter vehicles': 'Filtroni automjetet', 'Play replay': 'Luaj riprodhimin', 'Pause replay': 'Ndal riprodhimin', 'Replay time': 'Koha e riprodhimit',
+    'Choose a driver': 'Zgjidhni shoferin', 'Choose week': 'Zgjidhni javën', 'Integrations': 'Integrimet',
+    'Phone app': 'Aplikacioni në telefon', 'Filter vehicles in app': 'Filtroni automjetet në aplikacion',
+    'Language': 'Gjuha', 'Page route': 'Rruga nëpër faqe', 'Go to': 'Shko te', 'Start': 'Fillimi',
+    // dynamic
+    'Ring Road': 'Unazë', 'the Boulevard': 'Bulevard', 'North Avenue': 'Rrugën Veriore', 'Arbëria streets': 'rrugët e Arbërisë', 'Dardania streets': 'rrugët e Dardanisë',
+    'City Park': 'Parku i Qytetit', 'Gërmia Park': 'Parku i Gërmisë',
+  };
+  // Albanian place names change ending after "në" (in)
+  const LOC = { Qendra: 'Qendër', Ulpiana: 'Ulpianë', Dardania: 'Dardani', Arbëria: 'Arbëri', 'Kodra e Diellit': 'Kodrën e Diellit', Lakrishte: 'Lakrishtë', Velania: 'Velani' };
+  const DYN = {
+    en: {
+      kind: { Van: 'Van', Truck: 'Truck', Car: 'Car' },
+      stoppedIn: (d, n) => `Stopped in ${d} · ${n} min`, drivingOn: (r) => `Driving on ${r}`, stoppedShort: (d) => `Stopped · ${d}`,
+      count: (n, m) => `${n} vehicles · ${m} moving`,
+      arrived: (v) => `${v} arrived`, arrivedBody: (d, k) => `Stopped in ${d} after ${k} km today.`,
+      idling: (v) => `${v} is idling`, idlingBody: (d) => `Engine running in ${d} for over a minute.`,
+      moving: (v) => `${v} is on the move`, movingBody: (p, d, r) => `${p} left ${d} on ${r}.`,
+      speeding: (v) => `${v} is speeding`, speedingBody: '37 km/h in a 30 km/h school zone.',
+      depot: (v) => `${v} arrived at Depot`, depotBody: 'On schedule, 2 minutes early.',
+      idle10: (v) => `${v} has been idling`, idle10Body: 'Engine running for 10 minutes.',
+      now: 'now', sAgo: (s) => `${s}s ago`, mAgo: (m) => `${m}m ago`,
+      stop: (n) => `Stop ${n}`, gfIn: (v, t) => `${v} arrived at ${t}`, gfOut: (v, t) => `${v} left at ${t}`,
+      days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], dayShort: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
+      idleCap: (a) => `Average ${a} idle minutes per vehicle per day. Example data.`, idleAria: (d, v) => `${d}: ${v} idle minutes`,
+      emailErr: 'Enter a work email, like name@company.com.', emailOk: (e) => `Thanks. We'd reply to ${e} within a day. This is a demo page, so nothing was sent.`,
+      sending: 'Sending…', sent: (e) => `Thanks. Your request is in, and we'll reply to ${e}.`, sendErr: "That didn't go through. Check your connection and try again.",
+      etaIn: (m) => `Arriving in ${m} min`, etaSub: 'Your delivery is on its way.', etaHere: 'Your van is here.', etaHereSub: 'Delivered to your door.',
+      ciIn: (v) => `Check in to ${v}`, ciOut: 'Check out', ciDone: (v, t) => `${v} is yours since ${t}.`,
+      N: 'N', E: 'E',
+    },
+    sq: {
+      kind: { Van: 'Furgon', Truck: 'Kamion', Car: 'Veturë' },
+      stoppedIn: (d, n) => `Ndalur në ${LOC[d] || d} · ${n} min`, drivingOn: (r) => `Duke lëvizur në ${r}`, stoppedShort: (d) => `Ndalur · ${d}`,
+      count: (n, m) => `${n} automjete · ${m} në lëvizje`,
+      arrived: (v) => `${v} mbërriti`, arrivedBody: (d, k) => `U ndal në ${LOC[d] || d} pas ${k} km sot.`,
+      idling: (v) => `${v} po qëndron në ralanti`, idlingBody: (d) => `Motori i ndezur në ${LOC[d] || d} prej më shumë se një minute.`,
+      moving: (v) => `${v} u nis`, movingBody: (p, d, r) => `${p} u nis nga ${d}, në ${r}.`,
+      speeding: (v) => `${v} tejkalon shpejtësinë`, speedingBody: '37 km/h në zonë shkollore me kufi 30 km/h.',
+      depot: (v) => `${v} mbërriti në depo`, depotBody: 'Sipas orarit, 2 minuta më herët.',
+      idle10: (v) => `${v} po qëndron në ralanti`, idle10Body: 'Motori i ndezur prej 10 minutash.',
+      now: 'tani', sAgo: (s) => `para ${s} s`, mAgo: (m) => `para ${m} min`,
+      stop: (n) => `Ndalesa ${n}`, gfIn: (v, t) => `${v} mbërriti në orën ${t}`, gfOut: (v, t) => `${v} doli në orën ${t}`,
+      days: ['E hënë', 'E martë', 'E mërkurë', 'E enjte', 'E premte', 'E shtunë', 'E diel'], dayShort: ['Hë', 'Ma', 'Më', 'En', 'Pr', 'Sh', 'Di'],
+      idleCap: (a) => `Mesatarisht ${a} minuta në ralanti për automjet në ditë. Të dhëna shembull.`, idleAria: (d, v) => `${d}: ${v} minuta në ralanti`,
+      emailErr: 'Shkruani emailin e punës, p.sh. emri@kompania.com.', emailOk: (e) => `Faleminderit. Do t’i përgjigjeshim ${e} brenda një dite. Kjo është faqe demo, prandaj asgjë nuk u dërgua.`,
+      sending: 'Duke dërguar…', sent: (e) => `Faleminderit. Kërkesa juaj u dërgua dhe do t’ju përgjigjemi në ${e}.`, sendErr: 'Nuk u dërgua. Kontrolloni internetin dhe provoni përsëri.',
+      etaIn: (m) => `Mbërrin për ${m} min`, etaSub: 'Dërgesa juaj është në rrugë.', etaHere: 'Furgoni juaj mbërriti.', etaHereSub: 'Dërgesa është te dera juaj.',
+      ciIn: (v) => `Merr ${v}`, ciOut: 'Përfundo ndërrimin', ciDone: (v, t) => `${v} është te ju që nga ora ${t}.`,
+      N: 'V', E: 'L',
+    },
+  };
+  let lang = 'en';
+  try { const saved = localStorage.getItem('fleet-lang'); lang = saved === 'sq' || saved === 'en' ? saved : ((navigator.language || '').toLowerCase().startsWith('sq') ? 'sq' : 'en'); } catch (e) { lang = (navigator.language || '').toLowerCase().startsWith('sq') ? 'sq' : 'en'; }
+  if (['en', 'sq'].includes(params.get('lang'))) lang = params.get('lang');
+  const T = (s) => (lang === 'sq' && SQ[s]) || s;
+  const D = () => DYN[lang];
+  // Remember the original English text of every translatable node and label.
+  const I18N_TEXT = [], I18N_ATTR = [];
+  (function collect() {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (n.parentElement.closest('script, style, pre, #vlist, #plist, #notes, #bars') ? NodeFilter.FILTER_REJECT : (SQ[n.nodeValue.trim()] ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP)),
+    });
+    while (walker.nextNode()) I18N_TEXT.push([walker.currentNode, walker.currentNode.nodeValue]);
+    $$('[aria-label], [placeholder]').forEach((el) => ['aria-label', 'placeholder'].forEach((a) => { const v = el.getAttribute(a); if (v && SQ[v]) I18N_ATTR.push([el, a, v]); }));
+  })();
+  const langHooks = [];
+  function setLang(l) {
+    lang = l;
+    document.documentElement.lang = l;
+    document.title = `${SITE.name} · ${T('Live fleet tracking')}`;
+    $('meta[name="description"]').content = T('Your whole fleet on one live map, accurate to a metre and a half. Set up in an afternoon.');
+    I18N_TEXT.forEach(([node, en]) => { node.nodeValue = prices(l === 'sq' ? en.replace(en.trim(), SQ[en.trim()]) : en); });
+    I18N_ATTR.forEach(([el, a, en]) => el.setAttribute(a, T(en)));
+    $$('.lang button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === l)));
+    try { localStorage.setItem('fleet-lang', l); } catch (e) { /* storage unavailable */ }
+    langHooks.forEach((f) => f());
+  }
+  $$('.lang').forEach((g2) => g2.addEventListener('click', (e) => { const b = e.target.closest('button[data-lang]'); if (b && b.dataset.lang !== lang) setLang(b.dataset.lang); }));
+
+  /* ---------- Drawing cost: reuse pictures instead of redrawing, and step down on slow devices ---------- */
+  let lite = false, artVersion = 0; // artVersion changes when fonts arrive, so cached text is redrawn
+  const liteHooks = [];
+  const pixels = (max) => Math.min(lite ? 1.25 : max, window.devicePixelRatio || 1);
+  const sprites = new Map();
+  // Draws a w x h picture centred on 0,0 once, then returns the stored copy.
+  function sprite(key, w, h, dpr, paint) {
+    key += `|${dpr}|${BLUE}|${artVersion}`;
+    let c = sprites.get(key);
+    if (!c) {
+      if (sprites.size > 160) sprites.clear();
+      c = document.createElement('canvas'); c.width = Math.ceil(w * dpr); c.height = Math.ceil(h * dpr);
+      const g = c.getContext('2d'); g.scale(dpr, dpr); g.translate(w / 2, h / 2); paint(g);
+      sprites.set(key, c);
+    }
+    return c;
+  }
+  const stamp = (g, c, w, h, x, y) => g.drawImage(c, x - w / 2, y - h / 2, w, h);
+  const setText = (el, v) => { if (el.textContent !== v) el.textContent = v; };
+
+  /* ---------- Map palette ---------- */
+  const COL = {
+    land: '#F2F0EB', park: '#D3E9C6', parkLabel: '#4F8A3F', water: '#A9D2F2', minor: '#FFFFFF', minorEdge: '#E0DCD3',
+    major: '#FFFFFF', majorEdge: '#D7D2C7', ring: '#FDE49B', ringEdge: '#EBC567', label: '#8E8E93',
+    blue: `rgb(${BLUE})`, orange: '#FF9F0A', ink: '#1D1D1F', white: '#FFFFFF',
+  };
+
+  /* ---------- World: a 6.5 × 5.5 km window over Prishtina ---------- */
+  const KM_W = 0.08 * 111.32 * Math.cos(42.6629 * Math.PI / 180);
+  const KM_H = 0.05 * 110.57;
+  const TIME_SCALE = 10; // the demo runs 10× faster than real time
+  const km = (ax, ay, bx, by) => Math.hypot((ax - bx) * KM_W, (ay - by) * KM_H);
+  const DISTRICTS = [['Qendra', 0.47, 0.45], ['Ulpiana', 0.63, 0.73], ['Dardania', 0.29, 0.71], ['Arbëria', 0.66, 0.29],
+    ['Kodra e Diellit', 0.8, 0.6], ['Mati 1', 0.24, 0.5], ['Lakrishte', 0.4, 0.87], ['Velania', 0.6, 0.12]];
+  const districtAt = (x, y) => DISTRICTS.reduce((b, d) => (km(x, y, d[1], d[2]) < b[1] ? [d[0], km(x, y, d[1], d[2])] : b), ['', Infinity])[0];
+  const PARKS = [
+    { x: 0.9, y: 0.13, rx: 0.12, ry: 0.11, name: 'Gërmia Park' },
+    { x: 0.32, y: 0.31, rx: 0.05, ry: 0.045, name: 'City Park' },
+    { x: 0.71, y: 0.84, rx: 0.065, ry: 0.05, name: '' },
+    { x: 0.12, y: 0.86, rx: 0.07, ry: 0.06, name: '' },
+  ];
+
+  function smooth(pts, closed, n = 10) {
+    const P = closed ? pts.slice(0, -1) : pts, M = P.length;
+    const get = (i) => (closed ? P[((i % M) + M) % M] : P[Math.max(0, Math.min(M - 1, i))]);
+    const out = [];
+    for (let i = 0; i < (closed ? M : M - 1); i++) {
+      const p0 = get(i - 1), p1 = get(i), p2 = get(i + 1), p3 = get(i + 2);
+      for (let k = 0; k < n; k++) {
+        const t = k / n, t2 = t * t, t3 = t2 * t;
+        out.push([0, 1].map((d) => 0.5 * (2 * p1[d] + (-p0[d] + p2[d]) * t + (2 * p0[d] - 5 * p1[d] + 4 * p2[d] - p3[d]) * t2 + (-p0[d] + 3 * p1[d] - 3 * p2[d] + p3[d]) * t3)));
+      }
+    }
+    out.push(closed ? out[0].slice() : P[M - 1].slice());
+    return out;
+  }
+  function route(pts, closed, kind, name) {
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + km(pts[i][0], pts[i][1], pts[i - 1][0], pts[i - 1][1]));
+    return { pts, cum, len: cum[cum.length - 1], closed, kind, name };
+  }
+  const ringPts = [];
+  for (let i = 0; i <= 64; i++) {
+    const t = i / 64 * TAU, w = 1 + 0.06 * Math.sin(3 * t) + 0.03 * Math.cos(5 * t);
+    ringPts.push([0.5 + 0.34 * w * Math.cos(t), 0.5 + 0.37 * w * Math.sin(t)]);
+  }
+  ringPts[64] = ringPts[0].slice();
+  const ROUTES = {
+    ring: route(ringPts, true, 'ring', 'Ring Road'),
+    ew: route(smooth([[-0.04, 0.67], [0.14, 0.63], [0.3, 0.57], [0.5, 0.5], [0.66, 0.44], [0.8, 0.41], [1.04, 0.35]], false), false, 'major', 'the Boulevard'),
+    ns: route(smooth([[0.39, -0.04], [0.43, 0.18], [0.47, 0.36], [0.5, 0.5], [0.53, 0.66], [0.55, 0.82], [0.6, 1.04]], false), false, 'major', 'North Avenue'),
+    ne: route(smooth([[0.62, 0.2], [0.78, 0.17], [0.84, 0.3], [0.8, 0.41], [0.66, 0.44], [0.6, 0.32], [0.62, 0.2]], true), true, 'minor', 'Arbëria streets'),
+    sw: route(smooth([[0.18, 0.74], [0.3, 0.57], [0.42, 0.63], [0.37, 0.82], [0.18, 0.74]], true), true, 'minor', 'Dardania streets'),
+  };
+  const RIVER = smooth([[-0.06, 0.24], [0.14, 0.3], [0.3, 0.41], [0.43, 0.46], [0.56, 0.58], [0.7, 0.63], [0.86, 0.76], [1.06, 0.8]], false, 12);
+  function pointAt(r, d) {
+    d = r.closed ? ((d % r.len) + r.len) % r.len : Math.max(0, Math.min(r.len, d));
+    let lo = 0, hi = r.cum.length - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (r.cum[m] <= d) lo = m; else hi = m; }
+    const a = r.pts[lo], b = r.pts[hi], t = (d - r.cum[lo]) / ((r.cum[hi] - r.cum[lo]) || 1e-9);
+    return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, dx: b[0] - a[0], dy: b[1] - a[1] };
+  }
+
+  /* ---------- Fleet (simulated) ---------- */
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const ICONS = {
+    Van: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 7.5A1.5 1.5 0 0 1 3.5 6h11A1.5 1.5 0 0 1 16 7.5V9h2.6a1.5 1.5 0 0 1 1.2.6l2 2.7c.13.17.2.38.2.6V16a1 1 0 0 1-1 1h-1.1a2.5 2.5 0 0 1-4.8 0H9.9a2.5 2.5 0 0 1-4.8 0H3a1 1 0 0 1-1-1z"/></svg>',
+    Truck: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M1.5 5.5A1.5 1.5 0 0 1 3 4h10a1.5 1.5 0 0 1 1.5 1.5V8h3.3a1.5 1.5 0 0 1 1.3.75l2.2 3.8c.13.23.2.49.2.75V16a1 1 0 0 1-1 1h-1a2.5 2.5 0 0 1-5 0H9a2.5 2.5 0 0 1-5 0H2.5a1 1 0 0 1-1-1z"/></svg>',
+    Car: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.6 6.6A2 2 0 0 1 7.5 5.3h9a2 2 0 0 1 1.9 1.3l1.4 3.9A2 2 0 0 1 21 12.3V16a1 1 0 0 1-1 1h-.6a2.4 2.4 0 0 1-4.8 0H9.4a2.4 2.4 0 0 1-4.8 0H4a1 1 0 0 1-1-1v-3.7a2 2 0 0 1 1.2-1.8z"/></svg>',
+  };
+  const FLEET = [
+    { id: 'Van 204', kind: 'Van', driver: 'Arta', route: 'ring', dir: 1, cruise: 46 },
+    { id: 'Truck 118', kind: 'Truck', driver: 'Blerim', route: 'ew', dir: 1, cruise: 42 },
+    { id: 'Van 311', kind: 'Van', driver: 'Drita', route: 'ns', dir: 1, cruise: 44 },
+    { id: 'Car 452', kind: 'Car', driver: 'Ilir', route: 'ne', dir: 1, cruise: 38 },
+    { id: 'Truck 097', kind: 'Truck', driver: 'Valon', route: 'ring', dir: -1, cruise: 40 },
+    { id: 'Car 560', kind: 'Car', driver: 'Era', route: 'sw', dir: -1, cruise: 36 },
+  ].map((v, i) => Object.assign(v, {
+    d: ROUTES[v.route].len * ((i * 0.23 + 0.1) % 1), speed: v.cruise * 0.8, state: 'moving', nextStop: rand(12, 40), stopTimer: 0, stoppedFor: 0, idleNoted: false,
+    x: 0.5, y: 0.5, heading: 0, wobble: rand(0, 100), trail: [], trailT: 0,
+    today: rand(38, 96), fuel: rand(45, 92), fuelRate: v.kind === 'Truck' ? 0.08 : 0.14,
+  }));
+  const vname = (v) => `${D().kind[v.kind]} ${v.id.split(' ')[1]}`;
+  let selected = FLEET[0];
+  let filter = 'all';
+  let warm = true; // suppress notifications while warming up
+  const visible = (v) => filter === 'all' || (filter === 'moving' ? v.state === 'moving' : v.state === 'stopped');
+
+  function step(v, dt) {
+    const r = ROUTES[v.route];
+    if (v.state === 'stopped') {
+      v.stopTimer -= dt; v.stoppedFor += dt * TIME_SCALE;
+      v.speed += (0 - v.speed) * Math.min(1, dt * 3);
+      if (!v.idleNoted && v.stoppedFor > 75) { v.idleNoted = true; const dd = districtAt(v.x, v.y); notify(() => [D().idling(vname(v)), D().idlingBody(dd)]); }
+      if (v.stopTimer <= 0) { v.state = 'moving'; v.nextStop = rand(18, 45); const dd = districtAt(v.x, v.y); notify(() => [D().moving(vname(v)), D().movingBody(v.driver, dd, T(ROUTES[v.route].name))]); }
+    } else {
+      v.wobble += dt * 0.6;
+      const target = v.cruise * (0.88 + 0.14 * Math.sin(v.wobble) + 0.06 * Math.sin(v.wobble * 2.7));
+      v.speed += (target - v.speed) * Math.min(1, dt * 1.2);
+      v.nextStop -= dt;
+      if (v.nextStop <= 0) {
+        v.state = 'stopped'; v.stopTimer = rand(5, 11); v.stoppedFor = 0; v.idleNoted = false;
+        const dd = districtAt(v.x, v.y), kk = v.today.toFixed(0); notify(() => [D().arrived(vname(v)), D().arrivedBody(dd, kk)]);
+      }
+    }
+    const dk = v.speed * TIME_SCALE / 3600 * dt;
+    v.d += v.dir * dk; v.today += dk; v.fuel = Math.max(8, v.fuel - dk * v.fuelRate);
+    if (!r.closed) { if (v.d >= r.len) { v.d = r.len; v.dir = -1; } if (v.d <= 0) { v.d = 0; v.dir = 1; } }
+    const p = pointAt(r, v.d);
+    v.x = p.x; v.y = p.y;
+    const hx = p.dx * KM_W * v.dir, hy = p.dy * KM_H * v.dir;
+    if (hx || hy) v.heading = Math.atan2(hx, -hy);
+    v.trailT += dt;
+    if (v.trailT > 0.3) { v.trailT = 0; v.trail.push([v.x, v.y]); if (v.trail.length > 50) v.trail.shift(); }
+  }
+
+  /* ---------- Map with a camera that can follow one vehicle ---------- */
+  const canvas = $('#map'), ctx = canvas.getContext('2d');
+  let W = 1, H = 1, DPR = 1, S = 1, offX = 0;
+  const cam = { x: 0.5, y: 0.5, z: 1 };
+  let following = false;
+  const P = (x, y) => [W / 2 + offX + (x - cam.x) * KM_W * S * cam.z, H / 2 + (y - cam.y) * KM_H * S * cam.z];
+  function line(g, pts) { g.beginPath(); pts.forEach((p, i) => { const [a, b] = P(p[0], p[1]); i ? g.lineTo(a, b) : g.moveTo(a, b); }); }
+  function blob(g, pk) {
+    g.beginPath();
+    for (let i = 0; i <= 40; i++) {
+      const t = i / 40 * TAU, w = 1 + 0.08 * Math.sin(3 * t + pk.x * 9) + 0.05 * Math.cos(5 * t + pk.y * 7);
+      const [a, b] = P(pk.x + pk.rx * w * Math.cos(t), pk.y + pk.ry * w * Math.sin(t));
+      i ? g.lineTo(a, b) : g.moveTo(a, b);
+    }
+    g.closePath();
+  }
+  // The city is drawn into a slightly larger picture that follows the camera, and redrawn only when the view leaves it.
+  function makeCity() {
+    const c = document.createElement('canvas'), cg = c.getContext('2d');
+    let m = null, lastZ = 0;
+    return (g, dpr) => {
+      const sig = `${W}|${H}|${S}|${offX}|${dpr}|${lang}|${artVersion}`, sx = KM_W * S, sy = KM_H * S;
+      const settled = Math.abs(cam.z / (lastZ || 1) - 1) < 0.0008; lastZ = cam.z;
+      const place = () => {
+        const r = cam.z / m.z, x = W / 2 + offX + (m.x - cam.x) * sx * cam.z - (m.w / 2 + offX) * r, y = H / 2 + (m.y - cam.y) * sy * cam.z - (m.h / 2) * r;
+        return { r, x, y, ok: x <= 0.5 && y <= 0.5 && x + m.w * r >= W - 0.5 && y + m.h * r >= H - 0.5 };
+      };
+      let q = m && m.sig === sig ? place() : null;
+      if (!q || !q.ok || q.r > 1.3 || q.r < 0.8 || (settled && Math.abs(q.r - 1) > 0.002)) {
+        const pad = cam.z > 1.01 || Math.abs(cam.x - 0.5) + Math.abs(cam.y - 0.5) > 0.0005 ? 0.22 : 0;
+        const w = Math.ceil(W * (1 + 2 * pad)), h = Math.ceil(H * (1 + 2 * pad)), keep = [W, H];
+        m = { sig, x: cam.x, y: cam.y, z: cam.z, w: pad ? w : W, h: pad ? h : H };
+        const pw = Math.round(m.w * dpr), ph = Math.round(m.h * dpr);
+        if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
+        cg.setTransform(dpr, 0, 0, dpr, 0, 0);
+        W = m.w; H = m.h; drawBase(cg); [W, H] = keep;
+        q = place();
+      }
+      g.drawImage(c, q.x, q.y, m.w * q.r, m.h * q.r);
+    };
+  }
+  function drawBase(g) {
+    const Z = S * cam.z, zw = Math.min(1.7, Math.sqrt(cam.z));
+    g.fillStyle = COL.land; g.fillRect(0, 0, W, H);
+    g.fillStyle = COL.park; PARKS.forEach((pk) => { blob(g, pk); g.fill(); });
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    line(g, RIVER); g.strokeStyle = COL.water; g.lineWidth = Math.max(10, 0.1 * Z); g.stroke();
+    g.save();
+    const [cx, cy] = P(0.5, 0.5);
+    g.beginPath(); g.ellipse(cx, cy, 0.3 * KM_W * Z, 0.32 * KM_H * Z, 0, 0, TAU); g.clip();
+    g.translate(cx, cy); g.rotate(-0.32);
+    const sp = 0.22 * Z, ext = 2.5 * Z;
+    for (const [col, w] of [[COL.minorEdge, 3.5 * zw], [COL.minor, 2 * zw]]) {
+      g.strokeStyle = col; g.lineWidth = w; g.beginPath();
+      for (let k = -14; k <= 14; k++) { g.moveTo(k * sp, -ext); g.lineTo(k * sp, ext); g.moveTo(-ext, k * sp * 1.25); g.lineTo(ext, k * sp * 1.25); }
+      g.stroke();
+    }
+    g.restore();
+    const style = { minor: [COL.minorEdge, COL.minor, 7], major: [COL.majorEdge, COL.major, 11], ring: [COL.ringEdge, COL.ring, 12] };
+    for (const kind of ['minor', 'major', 'ring']) for (const r of Object.values(ROUTES)) {
+      if (r.kind !== kind) continue;
+      const [edge, fill, w] = style[kind];
+      line(g, r.pts); g.strokeStyle = edge; g.lineWidth = w * zw; g.stroke();
+      line(g, r.pts); g.strokeStyle = fill; g.lineWidth = (w - 3) * zw; g.stroke();
+    }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '600 10.5px -apple-system, "Inter Tight", sans-serif';
+    if ('letterSpacing' in g) g.letterSpacing = '1.5px';
+    g.fillStyle = COL.label;
+    DISTRICTS.forEach(([n, x, y]) => { const [a, b] = P(x, y); g.fillText(n.toUpperCase(), a, b); });
+    if ('letterSpacing' in g) g.letterSpacing = '0px';
+    g.font = '600 11px -apple-system, "Inter Tight", sans-serif';
+    g.fillStyle = COL.parkLabel;
+    PARKS.forEach((pk) => { if (pk.name) { const [a, b] = P(pk.x - pk.rx * 0.25, pk.y + pk.ry * 0.45); g.fillText(T(pk.name), a, b); } });
+  }
+  function resize() {
+    const r = canvas.parentElement.getBoundingClientRect();
+    W = Math.max(1, r.width); H = Math.max(1, r.height); DPR = pixels(2);
+    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+    canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+    const sideVisible = W > 700;
+    S = Math.max((W - (sideVisible ? 140 : 0)) / KM_W, H / KM_H);
+    offX = sideVisible ? 130 : 0;
+    draw(performance.now());
+  }
+  // White-ringed dot with a soft shadow
+  function marker(g, x, y, outer, inner, col, dpr) {
+    const n = outer * 2 + 16;
+    stamp(g, sprite(`dot${outer}|${inner}|${col}`, n, n, dpr, (q) => {
+      q.save(); q.shadowColor = 'rgba(0,0,0,.28)'; q.shadowBlur = 6 * dpr; q.shadowOffsetY = dpr;
+      q.beginPath(); q.arc(0, 0, outer, 0, TAU); q.fillStyle = COL.white; q.fill(); q.restore();
+      q.beginPath(); q.arc(0, 0, inner, 0, TAU); q.fillStyle = col; q.fill();
+    }), n, n, x, y);
+  }
+  const widths = new Map();
+  function pill(g, text, x, y, strong, dpr = DPR) {
+    const font = `${strong ? 700 : 600} 11px -apple-system, "Inter Tight", sans-serif`, id = `${text}|${strong}|${artVersion}`, h = 20;
+    let w = widths.get(id);
+    if (!w) { g.save(); g.font = font; w = Math.ceil(g.measureText(text).width) + 14; g.restore(); widths.set(id, w); }
+    stamp(g, sprite('pill' + id, w + 16, h + 16, dpr, (q) => {
+      q.save(); q.shadowColor = 'rgba(0,0,0,.18)'; q.shadowBlur = 6 * dpr; q.shadowOffsetY = dpr;
+      q.beginPath();
+      if (q.roundRect) q.roundRect(-w / 2, -h / 2, w, h, 10); else q.rect(-w / 2, -h / 2, w, h);
+      q.fillStyle = strong ? COL.ink : COL.white; q.fill(); q.restore();
+      q.font = font; q.fillStyle = strong ? COL.white : COL.ink; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(text, 0, 0.5);
+    }), w + 16, h + 16, x, y + h / 2);
+  }
+  const heroCity = makeCity();
+  function draw(now) {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    heroCity(ctx, DPR);
+    const tr = selected.trail;
+    if (tr.length > 1) {
+      ctx.lineCap = 'butt';
+      for (let i = 1; i < tr.length; i++) {
+        const [a, b] = P(tr[i - 1][0], tr[i - 1][1]), [c, d] = P(tr[i][0], tr[i][1]);
+        ctx.globalAlpha = (i / tr.length) * 0.85; ctx.strokeStyle = COL.blue; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+    const order = FLEET.filter((v) => v !== selected).concat(selected);
+    for (const v of order) {
+      const [x, y] = P(v.x, v.y), sel = v === selected, col = v.state === 'stopped' ? COL.orange : COL.blue;
+      if (x < -60 || y < -60 || x > W + 60 || y > H + 60) continue;
+      ctx.globalAlpha = visible(v) ? 1 : 0.25;
+      if (sel) {
+        const t = reduceMotion ? 0.4 : (now % 2000) / 2000;
+        ctx.beginPath(); ctx.arc(x, y, 14 + t * 26, 0, TAU);
+        ctx.fillStyle = `rgba(${BLUE},${0.22 * (1 - t)})`; ctx.fill();
+      }
+      if (v.state === 'moving') {
+        const beam = sprite('beam', 70, 70, DPR, (g) => {
+          const f = g.createRadialGradient(0, 0, 0, 0, 0, 34); f.addColorStop(0, `rgba(${BLUE},.35)`); f.addColorStop(1, `rgba(${BLUE},0)`);
+          g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 34, -Math.PI / 2 - 0.45, -Math.PI / 2 + 0.45); g.closePath(); g.fillStyle = f; g.fill();
+        });
+        ctx.save(); ctx.translate(x, y); ctx.rotate(v.heading); stamp(ctx, beam, 70, 70, 0, 0); ctx.restore();
+      }
+      marker(ctx, x, y, sel ? 10 : 8, sel ? 7 : 5.5, col, DPR);
+      pill(ctx, vname(v), x, y + (sel ? 16 : 13), sel);
+      ctx.globalAlpha = 1;
+    }
+  }
+  function updateCamera(dt) {
+    const tx = following ? selected.x : 0.5, ty = following ? selected.y : 0.5, tz = following ? 2.3 : 1;
+    const k = reduceMotion ? 1 : 1 - Math.exp(-dt * 3.2);
+    cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; cam.z += (tz - cam.z) * k;
+  }
+  function follow(on) {
+    following = on;
+    $('#show-all').hidden = !on;
+  }
+  canvas.addEventListener('click', (e) => {
+    const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+    let best = null, bd = 28;
+    FLEET.forEach((v) => { const [x, y] = P(v.x, v.y), d = Math.hypot(x - mx, y - my); if (d < bd) { bd = d; best = v; } });
+    if (best) select(best, true); else if (following) follow(false);
+  });
+  canvas.addEventListener('mousemove', (e) => {
+    const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+    canvas.style.cursor = FLEET.some((v) => { const [x, y] = P(v.x, v.y); return Math.hypot(x - mx, y - my) < 24; }) ? 'pointer' : 'default';
+  });
+  $('#show-all').addEventListener('click', () => follow(false));
+
+  /* ---------- Lists: display sidebar, card and phone app ---------- */
+  const status = (v) => (v.state === 'stopped'
+    ? D().stoppedIn(districtAt(v.x, v.y), Math.max(1, Math.round(v.stoppedFor / 60)))
+    : D().drivingOn(T(ROUTES[v.route].name)));
+  const short = (v) => (v.state === 'stopped' ? D().stoppedShort(districtAt(v.x, v.y)) : `${Math.round(v.speed)} km/h · ${districtAt(v.x, v.y)}`);
+  const vlist = $('#vlist'), plist = $('#plist');
+  vlist.innerHTML = FLEET.map((v, i) => `<li><button type="button" data-i="${i}"><span class="vicon">${ICONS[v.kind]}</span><span><span class="vname">${v.id}</span><span class="vsub"></span></span><span class="vmeta"></span></button></li>`).join('');
+  plist.innerHTML = FLEET.map((v, i) => `<li><button type="button" data-i="${i}"><span class="vicon">${ICONS[v.kind]}</span><span><span class="vname">${v.id}</span><span class="vsub"></span></span><span class="vmeta"></span></button></li>`).join('');
+  vlist.addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (b) select(FLEET[+b.dataset.i], true); });
+  plist.addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (b) select(FLEET[+b.dataset.i], true); });
+
+  function select(v, zoom) { selected = v; if (zoom) follow(true); renderLists(); draw(performance.now()); }
+
+  function renderLists() {
+    let shown = 0;
+    FLEET.forEach((v, i) => {
+      const ok = visible(v); if (ok) shown++;
+      for (const list of [vlist, plist]) {
+        const li = list.children[i];
+        li.hidden = !ok;
+        setText(li.querySelector('.vname'), vname(v));
+        li.querySelector('.vicon').classList.toggle('stopped', v.state === 'stopped');
+        setText(li.querySelector('.vsub'), list === vlist ? short(v) : `${v.driver} · ${short(v)}`);
+        setText(li.querySelector('.vmeta'), list === vlist ? '' : `${Math.round(v.today)} km`);
+      }
+      for (const list of [vlist, plist]) list.children[i].querySelector('button').setAttribute('aria-current', String(v === selected));
+    });
+    $('#vempty').hidden = shown > 0;
+    const moving = FLEET.filter((v) => v.state === 'moving').length;
+    $('#side-count').textContent = D().count(FLEET.length, moving);
+    const v = selected;
+    if ($('#c-icon').dataset.k !== v.kind) { $('#c-icon').innerHTML = ICONS[v.kind]; $('#c-icon').dataset.k = v.kind; }
+    $('#c-icon').classList.toggle('stopped', v.state === 'stopped');
+    $('#c-name').textContent = `${vname(v)} · ${v.driver}`;
+    $('#c-status').textContent = status(v);
+    $('#c-speed').innerHTML = `${Math.round(v.state === 'stopped' ? 0 : v.speed)}<small> km/h</small>`;
+    $('#c-today').innerHTML = `${v.today.toFixed(1)}<small> km</small>`;
+    $('#c-fuel').innerHTML = `${Math.round(v.fuel)}<small> %</small>`;
+  }
+  $$('.screen .seg, .phone .seg').forEach((seg) => seg.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-f]'); if (!b) return;
+    filter = b.dataset.f;
+    $$('.screen .seg button, .phone .seg button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.f === filter)));
+    renderLists(); draw(performance.now());
+  }));
+
+  /* ---------- Alerts tile: live notifications from the fleet ---------- */
+  const NOTE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="12" r="2" fill="#FF9F0A"/></svg>';
+  const notes = [
+    { t: Date.now() - 4 * 60000, f: () => [D().speeding(vname(FLEET[2])), D().speedingBody] },
+    { t: Date.now() - 12 * 60000, f: () => [D().depot(vname(FLEET[1])), D().depotBody] },
+    { t: Date.now() - 19 * 60000, f: () => [D().idle10(vname(FLEET[3])), D().idle10Body] },
+  ];
+  let lastNote = 0, notesFresh = false;
+  const ago = (t) => { const s = (Date.now() - t) / 1000; return s < 10 ? D().now : s < 60 ? D().sAgo(Math.round(s)) : D().mAgo(Math.round(s / 60)); };
+  function renderNotes() {
+    $('#notes').innerHTML = notes.map((n, i) => { const [title, body] = n.f(); return `<div class="note${i === 0 && notesFresh ? ' new' : ''}"><span class="note-icon">${NOTE_ICON}</span><div><div class="note-top"><span>${esc(SITE.name)}</span><span>${ago(n.t)}</span></div><div class="note-title">${title}</div><div class="note-body">${body}</div></div></div>`; }).join('');
+    $('#lock-notes').innerHTML = $('#notes').innerHTML;
+    notesFresh = false;
+  }
+  function notify(f) {
+    if (warm) return;
+    const now = Date.now();
+    if (now - lastNote < 4500) return;
+    lastNote = now;
+    notes.unshift({ t: now, f }); notes.length = 3;
+    notesFresh = true; renderNotes();
+  }
+  renderNotes();
+
+  /* ---------- Route replay tile ---------- */
+  const rp = (() => {
+    const N = 80, SP = [];
+    const stopRanges = [[22, 31], [51, 58], [76, 79]];
+    const inStop = (i) => stopRanges.some(([a, b]) => i >= a && i <= b);
+    for (let i = 0; i < N; i++) SP.push(i === 0 || inStop(i) ? 0 : 36 + 9 * Math.sin(i * 0.55) + 5 * Math.sin(i * 1.7));
+    const SM = SP.map((v, i) => (inStop(i) || i === 0 ? 0 : (SP[Math.max(0, i - 1)] + v + SP[Math.min(N - 1, i + 1)]) / 3));
+    const DIST = [0]; for (let i = 1; i < N; i++) DIST.push(DIST[i - 1] + SM[i]);
+    const total = DIST[N - 1];
+    const routeEl = $('#rp-route'), len = routeEl.getTotalLength();
+    const X = (i) => 640 * i / (N - 1), Y = (v) => 260 - v * 70 / 60;
+    const linePts = SM.map((v, i) => `${X(i).toFixed(1)} ${Y(v).toFixed(1)}`);
+    $('#rp-line').setAttribute('d', 'M' + linePts.join(' L'));
+    $('#rp-area').setAttribute('d', `M0 260 L${linePts.join(' L')} L640 260 Z`);
+    $('#rp-bands').innerHTML = stopRanges.map(([a, b], n) => `<rect x="${X(a - 0.5)}" y="186" width="${X(b + 0.5) - X(a - 0.5)}" height="76" fill="#F5F5F7"/><text x="${Math.min(612, (X(a) + X(b)) / 2)}" y="200" text-anchor="middle" font-size="10" font-weight="600" fill="#86868B" font-family="-apple-system, 'Inter Tight', sans-serif" class="rp-bl" data-n="${n + 1}">${D().stop(n + 1)}</text>`).join('');
+    $('#rp-stops').innerHTML = stopRanges.map(([a], n) => { const p = routeEl.getPointAtLength(len * DIST[a] / total); return `<g data-s="${a}"><circle cx="${p.x}" cy="${p.y}" r="12" fill="#fff" stroke="#1D1D1F" stroke-width="2"/><text x="${p.x}" y="${p.y + 4}" fill="#1D1D1F">${n + 1}</text></g>`; }).join('');
+    const done = $('#rp-done'), dot = $('#rp-dot'), cur = $('#rp-cur'), cdot = $('#rp-cdot'), scrub = $('#rp-scrub'), read = $('#rp-read');
+    let t = 0.35, playing = false, seen = false, hold = 0;
+    function render() {
+      const f = t * (N - 1), i = Math.floor(f), j = Math.min(N - 1, i + 1), k = f - i;
+      const v = SM[i] + (SM[j] - SM[i]) * k, dist = (DIST[i] + (DIST[j] - DIST[i]) * k) / total;
+      done.setAttribute('stroke-dasharray', `${len * dist} ${len}`);
+      const p = routeEl.getPointAtLength(len * dist);
+      dot.setAttribute('transform', `translate(${p.x} ${p.y})`);
+      const x = 640 * t;
+      cur.setAttribute('x1', x); cur.setAttribute('x2', x);
+      cdot.setAttribute('cx', x); cdot.setAttribute('cy', Y(v));
+      $$('#rp-stops g').forEach((g) => {
+        const passed = f >= +g.dataset.s;
+        g.querySelector('circle').setAttribute('fill', passed ? '#1D1D1F' : '#fff');
+        g.querySelector('text').setAttribute('fill', passed ? '#fff' : '#1D1D1F');
+      });
+      const mins = Math.round(t * 62), d = new Date(2026, 9, 13, 7, 40 + mins);
+      const stopN = stopRanges.findIndex(([a, b]) => f >= a && f <= b);
+      read.innerHTML = `<b>${hhmm(d)}</b> · ${stopN >= 0 ? D().stop(stopN + 1) : `${Math.round(v)} km/h`}`;
+      scrub.value = Math.round(t * 1000);
+    }
+    function setPlay(on) { playing = on; $('#rp-icon').setAttribute('d', on ? 'M3 1.5h3v11H3zM8 1.5h3v11H8z' : 'M3 1.5v11l9-5.5z'); $('#rp-play').setAttribute('aria-label', on ? 'Pause replay' : 'Play replay'); }
+    $('#rp-play').addEventListener('click', () => { if (!playing && t >= 1) t = 0; setPlay(!playing); });
+    scrub.addEventListener('input', () => { t = scrub.value / 1000; setPlay(false); render(); });
+    let inView = false;
+    onView($('#rp-svg'), (v) => { inView = v; if (v && !seen && !reduceMotion) { seen = true; setPlay(true); } }, 0.4);
+    render();
+    langHooks.push(() => { $$('#rp-bands .rp-bl').forEach((x) => { x.textContent = D().stop(+x.dataset.n); }); render(); });
+    return {
+      frame(dt) {
+        if (!playing || !inView) return;
+        if (t >= 1) { hold += dt; if (hold > 1.6) { hold = 0; t = 0; } render(); return; }
+        t = Math.min(1, t + dt / 14); render();
+      },
+    };
+  })();
+
+  /* ---------- Geofence tile ---------- */
+  const gf = (() => {
+    const zone = $('#gf-zone'), car = $('#gf-car'), chip = $('#gf-chip'), chipText = chip.querySelector('span');
+    let x = 40, r = 62, inside = false, arrived = '', inView = false;
+    const size = $('#gf-size'), svg = zone.ownerSVGElement, pin = $('#gf-pin');
+    let zx = 190, zy = 100, held = false;
+    const moveTo = (e) => {
+      const b = svg.getBoundingClientRect();
+      zx = Math.max(30, Math.min(270, (e.clientX - b.left) / b.width * 300)); zy = Math.max(30, Math.min(170, (e.clientY - b.top) / b.height * 200));
+      zone.setAttribute('cx', zx); zone.setAttribute('cy', zy); pin.setAttribute('transform', `translate(${zx - 190} ${zy - 100})`); update();
+    };
+    svg.addEventListener('pointerdown', (e) => { held = true; svg.setPointerCapture(e.pointerId); moveTo(e); });
+    svg.addEventListener('pointermove', (e) => { if (held) moveTo(e); });
+    for (const n of ['pointerup', 'pointercancel']) svg.addEventListener(n, () => { held = false; });
+    let evt = null;
+    const chipLabel = () => { chipText.textContent = evt ? (evt[0] === 'in' ? D().gfIn(vname(FLEET[0]), evt[1]) : D().gfOut(vname(FLEET[0]), evt[1])) : T('Outside the zone'); };
+    langHooks.push(chipLabel);
+    const meters = () => Math.round(r * 6.5 / 10) * 10;
+    size.addEventListener('input', () => { r = +size.value; zone.setAttribute('r', r); $('#gf-out').textContent = `${meters()} m`; });
+    onView(car.closest('svg'), (v) => { inView = v; });
+    function update() {
+      car.setAttribute('transform', `translate(${x.toFixed(1)} 130)`);
+      const now = Math.hypot(x - zx, 130 - zy) < r;
+      if (now !== inside) {
+        inside = now;
+        chip.classList.toggle('in', inside);
+        zone.setAttribute('fill', inside ? 'rgba(var(--blue-rgb),.18)' : 'rgba(var(--blue-rgb),.08)');
+        if (inside) { arrived = hhmm(); evt = ['in', arrived]; } else if (arrived) evt = ['out', hhmm()];
+        chipLabel();
+      }
+    }
+    update();
+    return { frame(dt) { if (!inView || reduceMotion) return; x += dt * 55; if (x > 330) x = -30; update(); } };
+  })();
+
+  /* ---------- Driver scores tile ---------- */
+  const DRIVERS = [[92, 88, 76], [81, 95, 68], [74, 79, 93]];
+  const CIRC = [69, 55, 41].map((r) => TAU * r);
+  function setDriver(i) {
+    const vals = DRIVERS[i];
+    vals.forEach((p, k) => {
+      $('#ring' + k).setAttribute('stroke-dasharray', `${(CIRC[k] * p / 100).toFixed(1)} ${CIRC[k].toFixed(1)}`);
+      $('#leg' + k).textContent = `${p}%`;
+    });
+    $('#ring-score').textContent = Math.round(vals.reduce((a, b) => a + b, 0) / 3);
+    $$('#drv-seg button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.d === i)));
+  }
+  $('#drv-seg').addEventListener('click', (e) => { const b = e.target.closest('button[data-d]'); if (b) setDriver(+b.dataset.d); });
+  setDriver(0);
+
+  /* ---------- Idle time tile ---------- */
+  const WEEKS = [[46, 44, 47, 43, 45, 28, 21], [24, 22, 21, 19, 20, 12, 9]];
+  const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  $('#bars').innerHTML = DAYS.map((d) => `<div tabindex="0"><b></b><i></i><span>${d[0]}</span></div>`).join('');
+  let curWeek = 1;
+  function setWeek(w) {
+    curWeek = w;
+    const vals = WEEKS[w];
+    [...$('#bars').children].forEach((el, i) => {
+      el.querySelector('b').textContent = vals[i];
+      el.querySelector('i').style.height = (vals[i] / 50 * 100) + '%';
+      el.setAttribute('aria-label', D().idleAria(D().days[i], vals[i]));
+      el.querySelector('span').textContent = D().dayShort[i];
+    });
+    const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+    $('#bar-cap').textContent = D().idleCap(avg.toFixed(0));
+    $$('#idle-seg button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.w === w)));
+  }
+  $('#idle-seg').addEventListener('click', (e) => { const b = e.target.closest('button[data-w]'); if (b) setWeek(+b.dataset.w); });
+  setWeek(1);
+  langHooks.push(() => setWeek(curWeek));
+
+  /* ---------- Integrations tile ---------- */
+  const SNIPS = {
+    rest: '<span class="c"># Latest position of one vehicle</span>\n<span class="k">GET</span> /v1/vehicles/van-204/position\n\n{ <span class="s">"vehicle"</span>: <span class="s">"Van 204"</span>, <span class="s">"lat"</span>: <span class="n">42.66291</span>, <span class="s">"lon"</span>: <span class="n">21.16552</span>,\n  <span class="s">"speed_kmh"</span>: <span class="n">41.2</span>, <span class="s">"heading"</span>: <span class="n">87</span>, <span class="s">"updated"</span>: <span class="s">"just now"</span> }',
+    hook: '<span class="c"># Sent to your URL the moment it happens</span>\n<span class="k">POST</span> https://your-system.example/fleet\n\n{ <span class="s">"event"</span>: <span class="s">"zone.entered"</span>, <span class="s">"vehicle"</span>: <span class="s">"Truck 118"</span>,\n  <span class="s">"zone"</span>: <span class="s">"Depot"</span>, <span class="s">"at"</span>: <span class="s">"2026-10-14T08:42:10Z"</span> }',
+    csv: '<span class="c"># trips-2026-10-13.csv</span>\n<span class="k">vehicle,driver,start,end,km,stops,max_kmh</span>\nVan 204,Arta,07:40,11:52,<span class="n">63.4</span>,<span class="n">7</span>,<span class="n">54</span>\nTruck 118,Blerim,07:40,08:42,<span class="n">15.4</span>,<span class="n">3</span>,<span class="n">49</span>\nCar 452,Ilir,08:05,12:10,<span class="n">48.9</span>,<span class="n">5</span>,<span class="n">57</span>',
+    mqtt: '<span class="c"># Subscribe once, receive every update</span>\n<span class="k">topic</span>  fleet/prishtina/van-204/position\n<span class="k">qos</span>    1\n\n{ <span class="s">"lat"</span>: <span class="n">42.66291</span>, <span class="s">"lon"</span>: <span class="n">21.16552</span>, <span class="s">"speed_kmh"</span>: <span class="n">41.2</span> }',
+    nmea: '<span class="c"># Standard GPS sentences for existing dispatch software</span>\n<span class="k">$GNGGA</span>,084210.00,4239.77460,N,02109.93120,E,1,14,0.8,652.3,M,46.1,M,,*7C\n<span class="k">$GNRMC</span>,084210.00,A,4239.77460,N,02109.93120,E,22.25,87.0,141026,,,A*7A',
+    mail: '<span class="c"># Every Monday at 07:00</span>\n<span class="k">Subject</span>  Your fleet last week\n\n  Distance driven      2,184 km\n  Idle time            -38% vs. previous week\n  Speeding alerts      4  (down from 11)\n  Top driver           Blerim, score 92',
+  };
+  const SNIP_SQ = {
+    '# Latest position of one vehicle': '# Pozicioni i fundit i një automjeti', '# Sent to your URL the moment it happens': '# Dërgohet në URL-në tuaj në çastin që ndodh',
+    '# Subscribe once, receive every update': '# Abonohuni një herë, merrni çdo përditësim', '# Standard GPS sentences for existing dispatch software': '# Fjali standarde GPS për softuerin ekzistues të dispeçimit',
+  };
+  const MAIL_SQ = '<span class="c"># Çdo të hënë në orën 07:00</span>\n<span class="k">Subjekti</span>  Flota juaj javën e kaluar\n\n  Distanca e përshkuar   2,184 km\n  Koha në ralanti        -38% krahasuar me javën e kaluar\n  Tejkalime shpejtësie   4  (nga 11)\n  Shoferi më i mirë      Blerim, 92 pikë';
+  let curSnip = 'rest';
+  function setSnip(k) {
+    curSnip = k;
+    $('#snip').innerHTML = lang !== 'sq' ? SNIPS[k] : k === 'mail' ? MAIL_SQ : Object.entries(SNIP_SQ).reduce((h, [a, b]) => h.replace(a, b), SNIPS[k]);
+    $$('#pills button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
+  }
+  $('#pills').addEventListener('click', (e) => { const b = e.target.closest('button[data-k]'); if (b) setSnip(b.dataset.k); });
+  setSnip('rest');
+  langHooks.push(() => setSnip(curSnip));
+
+  /* ---------- Scroll scenes ---------- */
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+  const mix = (a, b, t) => a + (b - a) * t;
+  const ease = (t) => { t = clamp01(t); return t * t * (3 - 2 * t); };
+  const span = (v, a, b) => ease((v - a) / (b - a));
+  // Turns scroll progress through a pinned section into a smooth position s, where 0..n runs through n beats.
+  function makeScene(id, draw) {
+    const el = $(id), beats = [...el.querySelectorAll('.beat')], dotsEl = el.querySelector('.beat-dots'), n = beats.length;
+    dotsEl.innerHTML = beats.map((_, i) => `<button type="button" data-i="${i}"></button>`).join('');
+    const dots = [...dotsEl.children];
+    const small = matchMedia('(max-height: 519px)');
+    let s = 0, active = -1, inView = false, still = false;
+    const room = () => el.offsetHeight - innerHeight;
+    const target = () => clamp01(-el.getBoundingClientRect().top / Math.max(1, room())) * n;
+    const label = () => dots.forEach((d, i) => d.setAttribute('aria-label', `${T('Step')} ${i + 1} / ${n}: ${beats[i].querySelector('h2, h3').textContent.trim()}`));
+    function setMode() { still = reduceMotion || small.matches; el.classList.toggle('still', still); s = still ? n : target(); draw(s, 0, still); }
+    function show(i) {
+      if (i === active) return;
+      active = i;
+      beats.forEach((b, k) => { b.classList.toggle('on', k === i); b.classList.toggle('past', k < i); });
+      dots.forEach((d, k) => d.setAttribute('aria-current', String(k === i)));
+    }
+    dotsEl.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      scrollTo({ top: el.getBoundingClientRect().top + scrollY + room() * (+b.dataset.i + 0.62) / n, behavior: 'smooth' });
+    });
+    small.addEventListener('change', setMode);
+    onView(el, (v) => { inView = v; }, 0);
+    langHooks.push(label);
+    show(0);
+    return {
+      setMode,
+      frame(dt) {
+        if (!inView) return;
+        if (!still) { const to = target(); s += (to - s) * (1 - Math.exp(-dt * 10)); if (Math.abs(to - s) < 0.001) s = to; show(Math.min(n - 1, Math.floor(s + 0.0001))); }
+        draw(s, dt, still);
+      },
+    };
+  }
+
+  /* How GPS works: circles from three satellites meet at the van, then street level, then the live fleet */
+  const locate = (() => {
+    const cv = $('#locate-map'), g = cv.getContext('2d'), chip = $('#fix-chip');
+    const road = pointAt(ROUTES.ew, ROUTES.ew.len * 0.57), van = { x: road.x, y: road.y }, angle = Math.atan2(road.dy * KM_H, road.dx * KM_W);
+    const RANGES = [{ x: 0.25, y: 0.37 }, { x: 0.8, y: 0.25 }, { x: 0.42, y: 0.87 }].map((q) => ({ ...q, r: km(q.x, q.y, van.x, van.y) }));
+    // The second place where the first two circles cross: the van mirrored in the line between the satellites.
+    const other = (() => {
+      const [a, b] = RANGES, ax = a.x * KM_W, ay = a.y * KM_H, dx = b.x * KM_W - ax, dy = b.y * KM_H - ay, vx = van.x * KM_W - ax, vy = van.y * KM_H - ay;
+      const k = (vx * dx + vy * dy) / (dx * dx + dy * dy);
+      return { x: (ax + 2 * k * dx - vx) / KM_W, y: (ay + 2 * k * dy - vy) / KM_H };
+    })();
+    let w = 1, h = 1, dpr = 1, t = 0, chipT = 0;
+    const paintCity = makeCity();
+    // Borrow the main map renderer with its own camera.
+    function city(c, fn) {
+      const keep = [W, H, S, offX, cam.x, cam.y, cam.z];
+      W = w; H = h; S = Math.max(w / KM_W, h / KM_H); offX = 0; cam.x = c.x; cam.y = c.y; cam.z = c.z;
+      fn();
+      [W, H, S, offX, cam.x, cam.y, cam.z] = keep;
+    }
+    function dot(x, y, r, a = 1) {
+      g.globalAlpha = a; marker(g, x, y, Math.round(r) + 3, Math.round(r), COL.blue, dpr); g.globalAlpha = 1;
+    }
+    function satellite(x, y, a) {
+      const c = sprite('sat', 92, 72, dpr, (q) => {
+        q.rotate(-0.5); q.shadowColor = 'rgba(0,0,0,.25)'; q.shadowBlur = 10 * dpr; q.shadowOffsetY = 4 * dpr;
+        q.fillStyle = COL.blue; q.fillRect(-30, -7, 19, 14); q.fillRect(11, -7, 19, 14);
+        q.fillStyle = COL.ink; q.beginPath(); if (q.roundRect) q.roundRect(-9, -11, 18, 22, 4); else q.rect(-9, -11, 18, 22); q.fill();
+        q.shadowColor = 'transparent';
+        q.strokeStyle = 'rgba(255,255,255,.55)'; q.lineWidth = 1; q.beginPath(); for (const x0 of [-30, 11]) { q.moveTo(x0 + 9.5, -7); q.lineTo(x0 + 9.5, 7); q.moveTo(x0, 0); q.lineTo(x0 + 19, 0); } q.stroke();
+        q.fillStyle = '#FF9F0A'; q.beginPath(); q.arc(0, 0, 3, 0, TAU); q.fill();
+      });
+      g.globalAlpha = a; stamp(g, c, 92, 72, x, y); g.globalAlpha = 1;
+    }
+    // Street level, drawn to scale in metres so the 1.5 m circle is honest next to the van.
+    function street(a) {
+      const m = Math.min(w, h) / 14;
+      const still = sprite(`street${w}x${h}`, w, h, dpr, (g) => {
+      g.fillStyle = '#E9E6DF'; g.fillRect(-w / 2, -h / 2, w, h);
+      g.scale(m, m); g.rotate(angle);
+      g.fillStyle = '#D3E9C6'; g.fillRect(-60, -60, 120, 52); for (const [x, y, q] of [[-8, -10.2, 1.5], [-3.4, -9.9, 1.2], [1.6, -10.3, 1.6], [7, -9.8, 1.3], [-13, -9.9, 1.3], [12, -10.2, 1.5]]) { g.fillStyle = '#A9CF95'; g.beginPath(); g.arc(x, y, q, 0, TAU); g.fill(); g.fillStyle = '#BADBA8'; g.beginPath(); g.arc(x - 0.25, y - 0.25, q * 0.66, 0, TAU); g.fill(); }
+      g.fillStyle = '#DAD6CD'; for (const [x, l] of [[-34, 15], [-16, 11], [-2, 16], [17, 12]]) { g.beginPath(); if (g.roundRect) g.roundRect(x, 8.6, l, 26, 0.5); else g.rect(x, 8.6, l, 26); g.fill(); }
+      g.fillStyle = '#F6F4EF'; g.fillRect(-60, -7, 120, 14);
+      g.fillStyle = '#D9D6CF'; g.fillRect(-60, -4.6, 120, 9.2);
+      g.strokeStyle = '#D7D2C7'; g.lineWidth = 0.08; g.strokeRect(-61, -4.6, 122, 9.2);
+      g.setLineDash([2, 2]); g.lineDashOffset = 0; g.strokeStyle = '#fff'; g.lineWidth = 0.16; g.beginPath(); g.moveTo(-60, -2.2); g.lineTo(60, -2.2); g.stroke(); g.setLineDash([]);
+      const box = (x, y, l, wd, r, c) => { g.fillStyle = c; g.beginPath(); if (g.roundRect) g.roundRect(x, y, l, wd, r); else g.rect(x, y, l, wd); g.fill(); };
+      g.shadowColor = 'rgba(0,0,0,.3)'; g.shadowBlur = 16 * dpr; g.shadowOffsetY = 5 * dpr;
+      box(-2.95, -1, 5.9, 2, 0.42, '#FBFBFD'); g.shadowColor = 'transparent';
+      box(1.05, -0.84, 0.85, 1.68, 0.2, '#3B434C'); box(-2.75, -0.84, 3.5, 1.68, 0.16, '#EEF0F3'); box(1.98, -0.8, 0.72, 1.6, 0.2, '#F1F2F5'); box(1.3, -1.2, 0.3, 0.2, 0.06, '#3B434C'); box(1.3, 1, 0.3, 0.2, 0.06, '#3B434C'); box(2.72, -0.86, 0.18, 0.42, 0.08, '#FFC44D'); box(2.72, 0.44, 0.18, 0.42, 0.08, '#FFC44D');
+      });
+      g.save(); g.globalAlpha = a; g.drawImage(still, 0, 0, w, h); g.translate(w / 2, h / 2); g.scale(m, m); g.rotate(angle);
+      const breathe = reduceMotion ? 0 : 0.5 + 0.5 * Math.sin(t * 2.4);
+      g.beginPath(); g.arc(0, 0, 1.5, 0, TAU); g.fillStyle = `rgba(${BLUE},${0.2 + 0.1 * breathe})`; g.fill(); g.strokeStyle = COL.blue; g.lineWidth = 0.09; g.stroke();
+      g.rotate(-angle);
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(1.5, 0); g.stroke();
+      g.restore();
+      g.save(); g.globalAlpha = a; dot(w / 2, h / 2, 7, a); g.globalAlpha = a; pill(g, '1.5 m', w / 2 + m * 1.5 + 30, h / 2 - 10, true, dpr); g.restore();
+    }
+    function draw(s, dt, still) {
+      t += dt;
+      const zoomIn = still ? 0 : span(s, 3.05, 3.5), out = still ? 0 : span(s, 4.0, 4.45), z = Math.exp(Math.log(16) * zoomIn * (1 - out));
+      const near = still ? 0 : span(s, 3.28, 3.5) * (1 - span(s, 4.02, 4.2)), k = z > 1.01 ? clamp01(Math.log(z) / Math.log(16) * 2.2) : 0;
+      const c = { x: mix(0.5, van.x, ease(k)), y: mix(0.5, van.y, ease(k)), z };
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (near < 1) city(c, () => {
+        paintCity(g, dpr);
+        const Z = S * cam.z, rings = 1 - span(s, 3.0, 3.3) * (still ? 0 : 1), live = still ? 0 : span(s, 4.25, 4.55);
+        if (rings > 0) {
+          g.fillStyle = `rgba(255,255,255,${0.34 * rings})`; g.fillRect(0, 0, w, h);
+          RANGES.forEach((q, i) => {
+            const born = i ? span(s, i, i + 0.5) : still ? 1 : 0.35 + 0.65 * span(s, 0, 0.5);
+            if (!born) return;
+            const [x, y] = P(q.x, q.y), R = q.r * Z;
+            if (!reduceMotion) for (const f of [0, 0.5]) { const u = (t * 0.32 + f + i * 0.2) % 1; g.beginPath(); g.arc(x, y, R * u * born, 0, TAU); g.strokeStyle = `rgba(${BLUE},${0.2 * (1 - u) * rings})`; g.lineWidth = 1.5; g.stroke(); }
+            g.beginPath(); g.arc(x, y, R * born, 0, TAU);
+            g.fillStyle = `rgba(${BLUE},${0.07 * rings})`; g.fill();
+            g.strokeStyle = `rgba(${BLUE},${0.95 * rings})`; g.lineWidth = 3; g.stroke();
+          });
+          RANGES.forEach((q, i) => { const a = (i ? span(s, i, i + 0.25) : 1) * rings; if (a) { const [x, y] = P(q.x, q.y); satellite(x, y - (reduceMotion ? 0 : 3 * Math.sin(t * 1.3 + i * 2)), a); } });
+          const two = span(s, 1.45, 1.7), third = span(s, 2.45, 2.7), [ox, oy] = P(other.x, other.y);
+          if (two * (1 - third) > 0.01) { dot(ox, oy, 7, two * (1 - third) * rings); pill(g, '?', ox, oy + 16, false, dpr); }
+        }
+        const [vx, vy] = P(van.x, van.y), seen = span(s, 1.45, 1.7) * (1 - live);
+        if (seen > 0.01) {
+          const found = span(s, 2.45, 2.7);
+          if (found) for (const f of [0, 0.5]) { const u = reduceMotion ? 0.4 + f : (t * 0.7 + f) % 1; g.beginPath(); g.arc(vx, vy, 10 + u * 34, 0, TAU); g.strokeStyle = `rgba(${BLUE},${0.7 * (1 - u) * found * seen})`; g.lineWidth = 2.5; g.stroke(); }
+          dot(vx, vy, 7 + 3 * found, seen);
+          if (!found) pill(g, '?', vx, vy + 16, false, dpr); else if (z < 2) { g.globalAlpha = seen; pill(g, D().kind.Van, vx, vy + 19, true, dpr); g.globalAlpha = 1; }
+        }
+        if (live) for (const v of FLEET) {
+          const [x, y] = P(v.x, v.y);
+          if (!reduceMotion) { const u = t % 1; g.beginPath(); g.arc(x, y, 8 + u * 24, 0, TAU); g.strokeStyle = `rgba(${BLUE},${0.55 * (1 - u) * live})`; g.lineWidth = 2; g.stroke(); }
+          dot(x, y, 7, live); g.globalAlpha = live; pill(g, vname(v), x, y + 14, v === FLEET[0], dpr); g.globalAlpha = 1;
+        }
+      });
+      if (near) street(near);
+      const on = !still && s > 4.4;
+      chip.classList.toggle('on', on);
+      if (on && (t - chipT > 1 || !chip.textContent)) {
+        chipT = t; const v = FLEET[0], d = D();
+        chip.innerHTML = `${vname(v)} <span>· ${(42.6629 + (0.5 - v.y) * 0.05).toFixed(5)}° ${d.N} ${(21.1655 + (v.x - 0.5) * 0.08).toFixed(5)}° ${d.E}</span>`;
+      }
+    }
+    const scene = makeScene('#locate-scene', draw);
+    const size = () => {
+      const r = cv.parentElement; w = Math.max(1, r.clientWidth); h = Math.max(1, r.clientHeight); dpr = pixels(2);
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + 'px'; cv.style.height = h + 'px';
+      scene.setMode();
+    };
+    new ResizeObserver(size).observe(cv.parentElement);
+    langHooks.push(() => { chip.textContent = ''; });
+    liteHooks.push(size);
+    return scene;
+  })();
+
+  /* The tracker in five layers, built from stacked CSS 3D slices */
+  const tracker3d = (() => {
+    const stage = $('#x-stage'), root3d = $('#x3d');
+    const mark = '<g transform="translate(180 114)" fill="none" stroke="#8E8E93" stroke-width="2.4" stroke-linecap="round"><circle r="28"/><path d="M0 -41v10M0 31v10M-41 0h10M31 0h10"/><circle r="5" fill="#FF9F0A" stroke="none"/></g>';
+    const holes = [[26, 26], [334, 26], [26, 202], [334, 202]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5.5" fill="#0C0C0D" stroke="#5A5A5F"/>`).join('');
+    const pads = Array.from({ length: 22 }, (_, i) => `<rect x="${24 + i * 13}" y="6" width="6" height="9" rx="1" fill="#D9B45B"/>`).join('');
+    const pins = (x, y, n, gap) => Array.from({ length: n }, (_, i) => `<path d="M${x - 5} ${y + i * gap}h5M${x + 76} ${y + i * gap}h5" stroke="#C9CDD2" stroke-width="3"/>`).join('');
+    // z: assembled and exploded height, h: thickness, m: margin inside the case, r: corner radius, lo/hi: side shading
+    const LAYERS = [
+      { z: [0, -4], h: 40, m: 0, r: 40, lo: [16, 16, 18], hi: [44, 44, 48], face: `<rect x="13" y="13" width="334" height="202" rx="29" fill="#0B0B0C" stroke="#55555B" stroke-width="1.5"/>${holes}<rect x="60" y="52" width="240" height="124" rx="10" fill="#151517" stroke="#2C2C30"/>` },
+      { z: [10, 102], h: 22, m: 42, r: 12, lo: [96, 102, 110], hi: [186, 192, 200], face: '<rect width="276" height="144" rx="12" fill="#C3C8CE"/><path d="M12 0h22v144H12A12 12 0 0 1 0 132V12A12 12 0 0 1 12 0z" fill="#FF9F0A"/><rect x="50" y="26" width="120" height="8" rx="4" fill="#8A9098"/><rect x="50" y="46" width="86" height="8" rx="4" fill="#A3A9B0"/><path d="M234 30h18M243 21v18M234 114h18" stroke="#5E646C" stroke-width="5" stroke-linecap="round"/>' },
+      { z: [42, 176], h: 6, m: 16, r: 22, lo: [8, 58, 42], hi: [18, 96, 70], face: `<rect width="328" height="196" rx="22" fill="#0F5B43"/><path d="M20 60h70l18 18h60M20 150h90l22-22h40M308 50h-60l-20 20M308 160h-90l-16-16M150 180v-30M190 20v32" stroke="#2C8F6C" stroke-width="2.5" fill="none"/>${pads}<rect x="126" y="62" width="76" height="76" rx="5" fill="#17181A"/>${pins(126, 72, 6, 11)}<circle cx="138" cy="74" r="3" fill="#6E6E73"/><rect x="226" y="52" width="78" height="58" rx="5" fill="#C4C9CE"/><rect x="232" y="58" width="66" height="46" rx="3" fill="#D7DBDF"/><rect x="28" y="84" width="66" height="50" rx="5" fill="#B9BEC4"/><rect x="34" y="90" width="54" height="38" rx="3" fill="#CDD2D6"/><rect x="238" y="134" width="22" height="14" rx="2" fill="#26282B"/><rect x="268" y="134" width="22" height="14" rx="2" fill="#26282B"/><rect x="40" y="154" width="26" height="12" rx="2" fill="#C98C46"/><circle class="led" cx="300" cy="32" r="5" fill="#34C759"/>` },
+      { z: [52, 252], h: 12, m: 46, r: 14, lo: [150, 118, 58], hi: [232, 224, 204], face: '<rect width="268" height="136" rx="14" fill="#C8A04C"/><rect x="18" y="16" width="104" height="104" rx="6" fill="#EFE9DA"/><path d="M32 30h66l10 10v66H42L32 96z" fill="#D7AE57"/><circle cx="76" cy="62" r="5" fill="#8A6A28"/><rect x="146" y="16" width="104" height="104" rx="6" fill="#EFE9DA"/><path d="M164 34h58l10 10v58h-58l-10-10z" fill="#E3BF6C"/><circle cx="204" cy="74" r="5" fill="#8A6A28"/>' },
+      { z: [40, 332], h: 46, m: 0, r: 40, lo: [26, 26, 29], hi: [66, 66, 72], face: `<defs><linearGradient id="lidg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6A6A71"/><stop offset=".5" stop-color="#3E3E43"/><stop offset="1" stop-color="#2B2B2F"/></linearGradient></defs><rect width="360" height="228" rx="40" fill="url(#lidg)"/><rect x="1" y="1" width="358" height="226" rx="39" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="1.5"/>${mark}<g class="led"><circle cx="312" cy="44" r="13" fill="#34C759" opacity=".3"/><circle cx="312" cy="44" r="5" fill="#5BE37D"/></g>` },
+    ];
+    LAYERS.forEach((L, li) => {
+      const el = document.createElement('div'); el.className = 'lay';
+      L.slices = [];
+      const n = Math.max(2, Math.round(L.h / 3.6));
+      let html = '';
+      for (let k = 0; k < n; k++) {
+        const round = li === 4 ? [2.6, 1.1][n - 1 - k] || 0 : li === 0 ? [2.6, 1.1][k] || 0 : 0, m = L.m + round;
+        html += `<i style="inset:${m}px;border-radius:${L.r - round}px;transform:translateZ(${(k * L.h / n).toFixed(1)}px)"></i>`;
+      }
+      if (li === 0) {
+        for (let k = 0; k < 6; k++) html += `<i class="plug" style="left:356px;top:84px;width:26px;height:60px;border-radius:7px;transform:translateZ(${8 + k * 4}px)"></i>`;
+        html += '<div class="plug" style="left:380px;top:20px;width:150px;height:120px;transform:translateZ(18px)"><svg width="150" height="120" style="overflow:visible"><path d="M0 94C70 94 40 10 170 -20" stroke="#26262A" stroke-width="15" fill="none" stroke-linecap="round"/><path d="M0 90C68 90 38 8 168 -23" stroke="#4C4C52" stroke-width="3" fill="none" stroke-linecap="round"/></svg></div>';
+      }
+      html += `<div class="face" style="inset:${L.m + (li === 4 ? 2.6 : 0)}px;border-radius:${L.r}px;transform:translateZ(${L.h}px)"><svg viewBox="0 0 ${360 - 2 * L.m} ${228 - 2 * L.m}">${L.face}</svg></div>`;
+      el.innerHTML = html;
+      root3d.appendChild(el);
+      L.el = el; L.slices = [...el.querySelectorAll('i')]; L.dim = -1; L.off = 0; L.d = 0;
+    });
+    const back = (x) => { x = clamp01(x); const c = 1.9; return x === 0 ? 0 : 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2; };
+    const ACTIVE = { 2: 4, 3: 3, 4: 2, 5: 1, 6: 0 }; // beat number to layer
+    let w = 600, h = 560, spin = 0, vel = 0, t = 0, drag = null, blast = 0;
+    function paint(L, dim) {
+      dim = Math.round(dim * 40) / 40;
+      if (dim === L.dim) return;
+      L.dim = dim; L.el.style.setProperty('--dim', dim);
+      const n = L.slices.length;
+      L.slices.forEach((q, k) => { const u = q.classList.contains('plug') ? 0.5 : k / n, f = 1 - dim; q.style.background = `rgb(${L.lo.map((c, i) => Math.round(mix(c, L.hi[i], u) * f)).join(',')})`; });
+    }
+    function draw(s, dt, still) {
+      t += dt;
+      const open = still ? 1 : back((s - 0.95) / 0.75) * (1 - span(s, 7.0, 7.5)), beat = still ? 1 : Math.floor(s), hot = ACTIVE[beat], k = 1 - Math.exp(-dt * 9);
+      if (!drag) { spin += vel * dt; vel *= Math.exp(-dt * 3); }
+      const idle = reduceMotion || still ? 0 : Math.sin(t * 0.5) * 4;
+      blast = Math.max(0, open);
+      const scale = Math.min(w / 500, h / mix(330, 600, clamp01(blast))) * (w < 480 ? 1.04 : 1);
+      const mid = mix(43, 189, blast), turn = still ? -34 : mix(-34, -58, clamp01(s / 8)) + 22 * Math.sin(Math.PI * clamp01((s - 0.9) / 1.1));
+      root3d.style.transform = `scale(${scale.toFixed(3)}) rotateX(${mix(54, 62, clamp01(blast)).toFixed(2)}deg) rotateZ(${(turn + idle + spin).toFixed(2)}deg) translateZ(${(-mid).toFixed(1)}px)`;
+      LAYERS.forEach((L, i) => {
+        const on = hot === i, want = hot === undefined ? 0 : on ? 0 : 0.72;
+        L.d = dt ? L.d + (want - L.d) * k : want; L.off = dt ? L.off + ((on ? 1 : 0) - L.off) * k : on ? 1 : 0;
+        const tf = `translate3d(${(-26 * L.off).toFixed(1)}px,${(34 * L.off).toFixed(1)}px,${mix(L.z[0], L.z[1], blast).toFixed(1)}px)`;
+        if (tf !== L.tf) L.el.style.transform = L.tf = tf;
+        paint(L, L.d);
+      });
+    }
+    stage.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, spin, at: performance.now() }; vel = 0; });
+    addEventListener('pointermove', (e) => { if (!drag) return; const now = performance.now(), next = drag.spin + (e.clientX - drag.x) * 0.45; vel = mix(vel, (next - spin) / Math.max(8, now - drag.at) * 1000, 0.4); drag.at = now; spin = next; if (still3d()) draw(0, 0.016, true); });
+    const end = () => { if (drag && performance.now() - drag.at > 80) vel = 0; vel = Math.max(-500, Math.min(500, vel)); drag = null; };
+    addEventListener('pointerup', end); addEventListener('pointercancel', end);
+    const still3d = () => $('#tracker-scene').classList.contains('still');
+    const scene = makeScene('#tracker-scene', draw);
+    new ResizeObserver(() => { w = stage.clientWidth; h = stage.clientHeight; scene.setMode(); }).observe(stage);
+    return scene;
+  })();
+
+  /* ---------- Make it yours: rebrand the whole page live, or from a link (?name=...&color=...&lang=...) ---------- */
+  (() => {
+    const box = $('#yours');
+    if (!SITE.customise) { box.remove(); return; }
+    const base = { name: SITE.name, rgb: BLUE };
+    const toHex = (rgb) => '#' + rgb.split(',').map((v) => (+v).toString(16).padStart(2, '0')).join('');
+    const SWATCHES = [['Blue', toHex(base.rgb)], ['Green', '#0b7a4b'], ['Red', '#c8102e'], ['Orange', '#c2410c'], ['Purple', '#6d28d9'], ['Black', '#1d1d1f']];
+    const name = $('#yours-name'), sw = $('#swatches'), msg = $('#yours-msg');
+    let hex = toHex(base.rgb);
+    sw.innerHTML = SWATCHES.map(([, h]) => `<button type="button" data-h="${h}" style="--sw:${h}"></button>`).join('') + '<label><input type="color"></label>';
+    const any = sw.querySelector('input');
+    // Darken pale colours until white text on them, and links on white, stay readable (contrast 4.5).
+    function readable(h) {
+      let c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+      const lum = () => c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+      while (1.05 / (lum() + 0.05) < 4.5) c = c.map((v) => Math.floor(v * 0.95));
+      return c.join(', ');
+    }
+    function color(h) {
+      hex = h.toLowerCase();
+      BLUE = readable(hex); COL.blue = `rgb(${BLUE})`;
+      document.documentElement.style.setProperty('--blue-rgb', BLUE);
+      const known = SWATCHES.some(([, x]) => x === hex);
+      sw.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.h === hex)));
+      any.parentElement.classList.toggle('on', !known); any.value = hex;
+      if (!known) any.parentElement.style.setProperty('--sw', hex);
+    }
+    function rename(v) { SITE.name = v.replace(/\s+/g, ' ').trim().slice(0, 22) || base.name; showName(); document.title = `${SITE.name} · ${T('Live fleet tracking')}`; renderNotes(); }
+    function query() {
+      const q = new URLSearchParams();
+      if (SITE.name !== base.name) q.set('name', SITE.name);
+      if (hex !== toHex(base.rgb)) q.set('color', hex.slice(1));
+      if (lang === 'sq') q.set('lang', 'sq');
+      return q.toString() ? '?' + q : '';
+    }
+    const remember = () => { msg.textContent = ''; try { history.replaceState(null, '', location.pathname + query() + location.hash); } catch (e) { /* sandboxed preview */ } };
+    name.addEventListener('input', () => { rename(name.value); remember(); });
+    sw.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { color(b.dataset.h); remember(); } });
+    any.addEventListener('input', () => { color(any.value); remember(); });
+    $('#yours-top').addEventListener('click', () => scrollTo({ top: 0, behavior: 'smooth' }));
+    $('#yours-reset').addEventListener('click', () => { name.value = ''; rename(''); color(toHex(base.rgb)); remember(); });
+    $('#yours-copy').addEventListener('click', async () => {
+      const link = $('meta[property="og:url"]').content + query();
+      try { await navigator.clipboard.writeText(link); msg.textContent = T('Link copied. Anyone who opens it sees your version.'); } catch (e) { msg.textContent = `${T('Copy this link:')} ${link}`; }
+    });
+    const label = () => { sw.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-label', T(SWATCHES[i][0]))); any.setAttribute('aria-label', T('Any colour')); if (params.size || location.search) remember(); };
+    langHooks.push(label);
+    const n = params.get('name'), c = params.get('color');
+    if (n) { rename(n); name.value = SITE.name; }
+    color(/^[0-9a-f]{6}$/i.test(c || '') ? '#' + c : hex);
+  })();
+
+  /* ---------- Pricing calculator ---------- */
+  $('#plan-price').textContent = eur.format(SITE.monthly);
+  function calc() {
+    const n = +$('#calc-n').value;
+    $('#calc-n-out').textContent = n;
+    $('#calc-m').textContent = eur.format(n * SITE.monthly);
+    $('#calc-y').textContent = eur.format(n * SITE.monthly * 12);
+    $('#calc-t').textContent = eur.format(years ? 0 : n * SITE.tracker);
+  }
+  let years = 0;
+  function dots() {
+    const el = $('#fleet-dots'), n = +$('#calc-n').value, cols = el.clientWidth && el.clientWidth / el.clientHeight < 5 ? 25 : 50, u = el.clientWidth / cols, full = Math.floor(n / cols);
+    el.style.setProperty('--u', u + 'px');
+    el.children[1].style.cssText = `width:100%;height:${full * u}px`;
+    el.children[2].style.cssText = `top:${full * u}px;width:${(n % cols) * u}px;height:${u}px`;
+  }
+  $('#calc-n').addEventListener('input', () => { calc(); dots(); }); calc();
+  $('#calc-plan').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    years = +b.dataset.y;
+    $$('#calc-plan button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    calc();
+  });
+  new ResizeObserver(dots).observe($('#fleet-dots'));
+
+  /* ---------- Looping pictures run only while visible ---------- */
+  $$('.anim').forEach((el) => onView(el, (v) => el.classList.toggle('play', v), 0));
+  langHooks.push(() => $$('#road .ride').forEach((r) => { r.querySelector('b').textContent = vname(FLEET[+r.dataset.v]); }));
+
+  /* ---------- The phone: four screens ---------- */
+  const SQ_DAYS = ['E diel', 'E hënë', 'E martë', 'E mërkurë', 'E enjte', 'E premte', 'E shtunë'];
+  const SQ_MONTHS = ['janar', 'shkurt', 'mars', 'prill', 'maj', 'qershor', 'korrik', 'gusht', 'shtator', 'tetor', 'nëntor', 'dhjetor'];
+  const phone = (() => {
+    const box = $('#phone-screen'), tabs = $('#app-tabs'), scr = [...box.querySelectorAll('.scr')], btns = [...tabs.children];
+    const pathEl = $('#eta-path'), len = pathEl.getTotalLength(), van = $('#eta-van'), bar = $('#eta-bar');
+    let cur = 0, auto = !reduceMotion, seen = false, since = 0, u = 0.12, hold = 0, mins = -1, pick = 0, inAt = '';
+    function show(i) {
+      cur = i; since = performance.now(); box.dataset.s = i;
+      scr.forEach((x, k) => x.classList.toggle('on', k === i));
+      btns.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
+    }
+    const stop = () => { auto = false; tabs.classList.remove('auto'); };
+    tabs.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { stop(); show(+b.dataset.s); } });
+    box.addEventListener('pointerdown', stop); box.addEventListener('focusin', stop);
+    // live ETA
+    function eta() {
+      const p = pathEl.getPointAtLength(len * u), m = Math.ceil(12 * (1 - u));
+      van.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`); bar.style.transform = `scaleX(${u.toFixed(3)})`;
+      if (m === mins) return;
+      mins = m;
+      $('#eta-min').textContent = m ? D().etaIn(m) : D().etaHere;
+      $('#eta-text').textContent = m ? D().etaSub : D().etaHereSub;
+    }
+    // driver check-in
+    $('#ci-pick').innerHTML = [0, 1, 3].map((k, i) => `<button type="button" data-k="${k}" aria-pressed="${!i}"><span class="vicon">${ICONS[FLEET[k].kind]}</span><span></span></button>`).join('');
+    $('#ci-pick').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick = +b.dataset.k; text(); });
+    $('#ci-btn').addEventListener('click', () => { inAt = inAt ? '' : hhmm(); text(); });
+    function text() {
+      $$('#ci-pick button').forEach((b) => { b.lastElementChild.textContent = vname(FLEET[+b.dataset.k]); b.setAttribute('aria-pressed', String(+b.dataset.k === pick)); });
+      $('#ci-form').hidden = !!inAt; $('#ci-done').hidden = !inAt;
+      $('#ci-title').textContent = D().ciDone(vname(FLEET[pick]), inAt);
+      $('#ci-btn').textContent = inAt ? D().ciOut : D().ciIn(vname(FLEET[pick]));
+      $('#eta-icon').innerHTML = ICONS.Van; $('#eta-who').textContent = `${vname(FLEET[0])} · ${FLEET[0].driver}`;
+      const day = new Date(); // Albanian names are written out because some browsers lack them
+      $('#lock-day').textContent = lang === 'sq' ? `${SQ_DAYS[day.getDay()]}, ${day.getDate()} ${SQ_MONTHS[day.getMonth()]}` : day.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+      mins = -1; eta();
+    }
+    langHooks.push(text);
+    onView($('#phone-screen'), (v) => { if (v && !seen) since = performance.now(); seen = v; tabs.classList.toggle('auto', v && auto); }, 0.5);
+    return {
+      frame(dt) {
+        if (!seen) return;
+        if (auto && performance.now() - since > 5600) show // real time, to match the progress bar
+         ((cur + 1) % 4);
+        if (cur !== 2 || reduceMotion) return;
+        if (u >= 1) { hold += dt; if (hold > 2.6) { hold = 0; u = 0; } } else u = Math.min(1, u + dt / 13);
+        eta();
+      },
+    };
+  })();
+
+  /* ---------- Count-up numbers ---------- */
+  $$('.stat-num .n').forEach((el) => {
+    const to = +el.dataset.to, dec = +(el.dataset.dec || 0);
+    let done = false;
+    onView(el, (v) => {
+      if (!v || done || reduceMotion) return;
+      done = true;
+      const t0 = performance.now();
+      const tickN = (now) => {
+        const p = Math.min(1, (now - t0) / 1100), e = 1 - Math.pow(1 - p, 3);
+        el.textContent = (to * e).toFixed(dec);
+        if (p < 1) requestAnimationFrame(tickN);
+      };
+      requestAnimationFrame(tickN);
+    }, 0.6);
+  });
+
+  /* ---------- Gentle reveal and nav state ---------- */
+  if (!reduceMotion && 'IntersectionObserver' in window) {
+    const io = new IntersectionObserver((ens) => ens.forEach((en) => { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } }), { threshold: 0.12 });
+    $$('.tile, .step, .plan, .stats > div, .calc, .phone').forEach((el) => {
+      if (el.getBoundingClientRect().top > innerHeight) { el.classList.add('reveal'); io.observe(el); }
+    });
+  }
+  const navLinks = [...$$('.nav-links a')];
+  if ('IntersectionObserver' in window) {
+    const nio = new IntersectionObserver((ens) => ens.forEach((en) => {
+      if (!en.isIntersecting) return;
+      navLinks.forEach((a) => a.setAttribute('aria-current', String(a.getAttribute('href') === '#' + en.target.id)));
+    }), { rootMargin: '-45% 0px -50% 0px' });
+    $$('main > section').forEach((s) => nio.observe(s)); // sections without a link clear the highlight
+  }
+
+  /* ---------- Site-wide GPS layer: globes, satellites and pings that travel with the scroll ---------- */
+  (function gpsLayer() {
+    const cv = $('#gps-bg'), g = cv.getContext('2d');
+    const CITIES = [
+      ['Prishtina', 'Prishtinë', 42.66, 21.17], ['Tirana', 'Tiranë', 41.33, 19.82], ['Skopje', 'Shkup', 41.99, 21.43], ['Vienna', 'Vjenë', 48.21, 16.37],
+      ['Berlin', 'Berlin', 52.52, 13.40], ['Istanbul', 'Stamboll', 41.01, 28.98], ['Zürich', 'Cyrih', 47.38, 8.54], ['Milan', 'Milano', 45.46, 9.19],
+      ['Munich', 'Mynih', 48.14, 11.58], ['Athens', 'Athinë', 37.98, 23.73], ['Prizren', 'Prizren', 42.21, 20.74], ['Sofia', 'Sofje', 42.70, 23.32],
+    ];
+    const ROW = 900, PAR = 0.42; // globes sit every 900 px of parallax space and scroll at 42% of page speed
+    let W = 1, H = 1, DPR = 1, t = 0, pings = [], nextPing = 0, cityIdx = 0, scrollSpin = 0, lastY = scrollY, drawnY = scrollY, slid = 0;
+    const hash = (k, n) => { const v = Math.sin(k * 127.1 + n * 311.7) * 43758.5453; return v - Math.floor(v); };
+    function resize() {
+      W = innerWidth; H = innerHeight; DPR = pixels(W < 760 ? 1 : 1.5);
+      cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+      cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    }
+    function globe(row, side) {
+      const narrow = W < 760, left = side === 0;
+      const R = Math.max(140, Math.min(W * 0.25, 360)) * (0.82 + 0.3 * hash(row, side + 1));
+      const x = left ? (narrow ? -R * 0.35 : W * 0.02) : (narrow ? W + R * 0.35 : W * 0.98);
+      const y = row * ROW + (left ? 340 : 200 + (row % 2) * 260) - scrollY * PAR;
+      return { key: row * 2 + side, x, y, R, spin: left ? 0.12 : -0.09, tilt: left ? -0.35 : 0.4 };
+    }
+    function visibleGlobes() {
+      const p = scrollY * PAR, out = [];
+      for (let row = Math.floor((p - 900) / ROW); row <= Math.ceil((p + H + 400) / ROW); row++) {
+        if (row < 0) continue;
+        for (const side of [0, 1]) { const gl = globe(row, side); if (gl.y + gl.R * 1.4 > 0 && gl.y - gl.R * 1.4 < H) out.push(gl); }
+      }
+      return out;
+    }
+    const sat = (gl, j) => {
+      const a = t * (0.16 + 0.05 * j) * (gl.key % 2 ? -1 : 1) + j * Math.PI + gl.key;
+      const rx = gl.R * (1.28 + 0.12 * j), ry = gl.R * (0.42 + 0.1 * j), rot = gl.tilt + j * 0.5;
+      const c = Math.cos(rot), s = Math.sin(rot), ex = rx * Math.cos(a), ey = ry * Math.sin(a);
+      return { x: gl.x + ex * c - ey * s, y: gl.y + ex * s + ey * c, rx, ry, rot, a };
+    };
+    // How much of the layer survives at a given x: the reading column in the middle stays clean.
+    const colHalf = () => mix(Math.min(560, W * 0.36), Math.min(640, W * 0.47), ease(scrollY / (H * 0.7)));
+    const keep = (x) => { const d = Math.abs(x - W / 2), c = colHalf(); return Math.max(0, Math.min(1, (d - c * 0.6) / (c * 0.45))); };
+    function spawnPing(globes) {
+      for (let tries = 0; tries < 12; tries++) {
+        const gl = globes[Math.floor(Math.random() * globes.length)];
+        if (!gl) return;
+        const ang = Math.random() * TAU, rr = Math.sqrt(Math.random()) * gl.R * 0.85;
+        const x = gl.x + Math.cos(ang) * rr, y = gl.y + Math.sin(ang) * rr;
+        if (x < 24 || x > W - 24 || y < 80 || y > H - 40 || keep(x) < 0.7) continue;
+        if (pings.some((p) => { const o = globes.find((q) => q.key === p.gk); return o && Math.abs(o.y + p.dy - y) < 34 && Math.abs(o.x + p.dx - x) < 340; })) continue;
+        pings.push({ gk: gl.key, dx: x - gl.x, dy: y - gl.y, born: t, city: CITIES[cityIdx++ % CITIES.length], j: Math.random() < 0.5 ? 0 : 1 });
+        return;
+      }
+    }
+    // Outline, latitude lines and dot pattern never change, so one picture serves every globe.
+    const GR = 300, globePicture = (dpr) => sprite('globe', GR * 2 + 4, GR * 2 + 4, dpr, (q) => {
+      q.lineWidth = 1; q.strokeStyle = `rgba(${BLUE},.22)`; q.beginPath(); q.arc(0, 0, GR, 0, TAU); q.stroke();
+      q.strokeStyle = `rgba(${BLUE},.13)`;
+      for (let k = -3; k <= 3; k++) { const yy = (k / 4) * GR, half = Math.sqrt(GR * GR - yy * yy); q.beginPath(); q.ellipse(0, yy, half, half * 0.12, 0, 0, TAU); q.stroke(); }
+      q.fillStyle = `rgba(${BLUE},.16)`;
+      const gap = W < 760 ? 30 : 15;
+      for (let yy = -GR; yy < GR; yy += gap) for (let xx = -GR; xx < GR; xx += gap) if (xx * xx + yy * yy < GR * GR * 0.92) q.fillRect(xx - 1, yy - 1, 2, 2);
+    });
+    function drawGlobe(gl) {
+      const spin = t * gl.spin + scrollSpin * (gl.key % 2 ? -1 : 1), d = (GR * 2 + 4) * gl.R / GR;
+      stamp(g, globePicture(DPR), d, d, gl.x, gl.y);
+      g.lineWidth = 1;
+      for (let k = 0; k < 6; k++) {
+        const ph = (k / 6) * Math.PI + spin;
+        g.strokeStyle = `rgba(${BLUE},${0.07 + 0.12 * Math.abs(Math.sin(ph))})`;
+        g.beginPath(); g.ellipse(gl.x, gl.y, Math.max(0.5, Math.abs(Math.cos(ph)) * gl.R), gl.R, 0, 0, TAU); g.stroke();
+      }
+      for (const j of [0, 1]) {
+        const s = sat(gl, j);
+        g.save(); g.translate(gl.x, gl.y); g.rotate(s.rot);
+        g.setLineDash([3, 6]); g.strokeStyle = 'rgba(29,29,31,.18)'; g.lineWidth = 1;
+        g.beginPath(); g.ellipse(0, 0, s.rx, s.ry, 0, 0, TAU); g.stroke(); g.setLineDash([]);
+        g.restore();
+        const sa = keep(s.x) * g.globalAlpha;
+        if (sa < 0.05) continue;
+        g.save(); g.globalAlpha = sa; g.translate(s.x, s.y); g.rotate(s.rot + 0.6);
+        g.fillStyle = 'rgba(29,29,31,.8)'; g.fillRect(-3, -3, 6, 6);
+        g.fillStyle = `rgba(${BLUE},.7)`; g.fillRect(-12, -2, 7, 4); g.fillRect(5, -2, 7, 4);
+        g.restore();
+      }
+    }
+    function frame(dt) {
+      t += dt;
+      if (slid) { slid = 0; cv.style.transform = ''; }
+      drawnY = scrollY;
+      const dy = scrollY - lastY; lastY = scrollY; scrollSpin += dy * 0.0025;
+      g.setTransform(DPR, 0, 0, DPR, 0, 0);
+      g.clearRect(0, 0, W, H);
+      const globes = visibleGlobes(), narrow = W < 760;
+      g.globalAlpha = narrow ? 0.45 : 1;
+      globes.forEach(drawGlobe);
+      if (t > nextPing) { spawnPing(globes); nextPing = t + 0.9 + Math.random() * 0.8; }
+      pings = pings.filter((p) => t - p.born < 4.2);
+      g.font = '600 10px -apple-system, "Inter Tight", sans-serif';
+      if ('letterSpacing' in g) g.letterSpacing = '1px';
+      const d = D();
+      pings.forEach((p) => {
+        const gl = globes.find((x) => x.key === p.gk);
+        if (!gl) return;
+        const x = gl.x + p.dx, y = gl.y + p.dy, age = t - p.born;
+        const fade = Math.min(1, age * 3) * Math.min(1, (4.2 - age) / 1.2);
+        if (age < 1.6) {
+          const s = sat(gl, p.j), a = Math.min(1, age * 2.5) * Math.max(0, 1 - age / 1.6);
+          g.setLineDash([2, 5]); g.strokeStyle = `rgba(${BLUE},${0.55 * a})`; g.lineWidth = 1;
+          g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(x, y); g.stroke(); g.setLineDash([]);
+        }
+        for (let k = 0; k < 3; k++) {
+          const q = (age - k * 0.45) / 1.8;
+          if (q < 0 || q > 1) continue;
+          g.beginPath(); g.arc(x, y, 4 + q * 34, 0, TAU);
+          g.strokeStyle = `rgba(${BLUE},${0.6 * (1 - q) * fade})`; g.lineWidth = 1.5; g.stroke();
+        }
+        if (narrow) return;
+        g.beginPath(); g.arc(x, y, 6, 0, TAU); g.fillStyle = `rgba(255,255,255,${fade})`; g.fill();
+        g.beginPath(); g.arc(x, y, 4, 0, TAU); g.fillStyle = `rgba(${BLUE},${fade})`; g.fill();
+        const c = p.city, name = (lang === 'sq' ? c[1] : c[0]).toUpperCase();
+        const text = `${name}  ${c[2].toFixed(2)}° ${d.N}  ${c[3].toFixed(2)}° ${d.E}`, len = g.measureText(text).width + 12;
+        // Label towards the middle if it stays clear of the text, else towards the edge, else not at all.
+        const inward = x > W / 2 ? -1 : 1, dir = keep(x + inward * len) > 0.35 ? inward : x - inward * len > 8 && x - inward * len < W - 8 ? -inward : 0;
+        if (!dir) return;
+        g.fillStyle = `rgba(110,110,115,${fade})`;
+        g.textAlign = dir < 0 ? 'right' : 'left';
+        g.fillText(text, x + dir * 12, y - 10);
+      });
+      if ('letterSpacing' in g) g.letterSpacing = '0px';
+      g.globalAlpha = 1;
+      // Clear the reading column so text never sits on top of the pattern.
+      g.save();
+      g.globalCompositeOperation = 'destination-out';
+      const c = colHalf(), lg = g.createLinearGradient(W / 2 - c * 1.05, 0, W / 2 + c * 1.05, 0);
+      lg.addColorStop(0, 'rgba(0,0,0,0)'); lg.addColorStop(0.28, 'rgba(0,0,0,.92)'); lg.addColorStop(0.72, 'rgba(0,0,0,.92)'); lg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = lg; g.fillRect(W / 2 - c * 1.05, 0, c * 2.1, H);
+      g.restore();
+    }
+    resize();
+    for (let i = 0; i < 4; i++) { t += 1.2; spawnPing(visibleGlobes()); }
+    t += 0.4; frame(0);
+    addEventListener('resize', () => { resize(); frame(0); });
+    liteHooks.push(resize);
+    if (reduceMotion) { addEventListener('scroll', () => frame(0), { passive: true }); return; }
+    const covers = [$('#tracker'), ...$$('.band.grey')];
+    let last = performance.now();
+    (function loop(now) {
+      requestAnimationFrame(loop);
+      // Repaint only now and then; between repaints slide the finished picture along with the scroll, which is nearly free.
+      const slide = (drawnY - scrollY) * PAR;
+      if (now - last < (lite ? 80 : W < 760 ? 48 : 30) && Math.abs(slide) < 70) {
+        if (slide !== slid) { slid = slide; cv.style.transform = `translate3d(0,${slide.toFixed(1)}px,0)`; }
+        return;
+      }
+      // Nothing to paint while a section hides the layer: the black one, or on phones also the grey ones, where it is too faint to see.
+      if (covers.some((el, k) => { if (k && W >= 760) return false; const r = el.getBoundingClientRect(); return r.top <= 0 && r.bottom >= H; })) { last = now; return; }
+      const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      frame(dt);
+    })(last);
+  })();
+
+  /* ---------- Route rail: your position on the page, as a vehicle on a route ---------- */
+  const rail = (() => {
+    const WPS = [['top', 'Start'], ['locate', 'How GPS works'], ['features', 'Features'], ['tracker', 'Tracker'], ['app', 'App'], ['how', 'How it works'], ['pricing', 'Pricing'], ['faq', 'FAQ'], ['yours', 'Make it yours'], ['demo', 'Book a demo']].filter(([id]) => $('#' + id));
+    const el = $('#rail'), car = $('#rail-car'), done = $('#rail-done'), label = $('#rail-label');
+    el.insertAdjacentHTML('beforeend', WPS.map(([id], i) => `<button type="button" class="wp" data-id="${id}" data-i="${i}"></button>`).join(''));
+    const btns = [...el.querySelectorAll('.wp')];
+    let fr = WPS.map(() => 0);
+    const maxScroll = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
+    function measure() {
+      max = maxScroll(); tall = el.clientHeight; shown = tall > 0;
+      fr = WPS.map(([id], i) => (i === 0 ? 0 : Math.min(1, Math.max(0, ($('#' + id).getBoundingClientRect().top + scrollY - 60) / maxScroll()))));
+      btns.forEach((b, i) => { b.style.top = (fr[i] * 100) + '%'; });
+      update(true);
+    }
+    let max = 1, tall = 1, shown = false, was = -1;
+    function update(force) {
+      if (!shown) return;
+      const p = clamp01(scrollY / max);
+      car.style.transform = `translateY(${(p * tall).toFixed(1)}px)`;
+      done.style.transform = `scaleY(${p.toFixed(4)})`;
+      let cur = 0;
+      fr.forEach((f, i) => { if (p >= f - 0.003) cur = i; });
+      if (cur === was && force !== true) return;
+      was = cur;
+      btns.forEach((b, i) => {
+        b.classList.toggle('passed', i <= cur);
+        b.dataset.label = T(WPS[i][1]);
+        b.setAttribute('aria-label', `${T('Go to')} ${T(WPS[i][1])}`);
+        b.setAttribute('aria-current', String(i === cur));
+      });
+      label.textContent = T(WPS[cur][1]);
+    }
+    el.addEventListener('click', (e) => { const b = e.target.closest('.wp'); if (b) $('#' + b.dataset.id).scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' }); });
+    addEventListener('scroll', () => update(), { passive: true });
+    addEventListener('resize', measure);
+    new ResizeObserver(measure).observe(document.body);
+    measure();
+    return { update: () => update(true) };
+  })();
+
+  const navEl = $('.nav'), darkEl = $('#tracker');
+  const navTone = () => { const r = darkEl.getBoundingClientRect(); navEl.classList.toggle('over-dark', r.top <= 26 && r.bottom >= 26); };
+  addEventListener('scroll', navTone, { passive: true }); addEventListener('resize', navTone); navTone();
+
+  /* ---------- Menu on small screens ---------- */
+  const menuBtn = $('#menu-btn'), menu = $('#nav-links');
+  const setMenu = (on) => { menu.classList.toggle('open', on); menuBtn.setAttribute('aria-expanded', String(on)); $('#menu-icon').setAttribute('d', on ? 'M5 5l10 10M15 5L5 15' : 'M3 7h14M3 13h14'); };
+  menuBtn.addEventListener('click', () => setMenu(!menu.classList.contains('open')));
+  menu.addEventListener('click', (e) => { if (e.target.closest('a')) setMenu(false); });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.nav')) setMenu(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.classList.contains('open')) { setMenu(false); menuBtn.focus(); } });
+
+  /* ---------- CTA form ---------- */
+  $('#cta-note').hidden = !SITE.formKey;
+  let picked = false; // only report a fleet size the visitor actually chose
+  $('#calc-n').addEventListener('input', () => { picked = true; });
+  $('#cta-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = $('#cta-email').value.trim(), msg = $('#cta-msg');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.className = 'cta-msg err'; msg.textContent = D().emailErr; $('#cta-email').focus(); return; }
+    const say = (cls, text) => { msg.className = 'cta-msg ' + cls; msg.textContent = text; };
+    if (!SITE.formKey) { say('ok', D().emailOk(email)); return; }
+    if ($('#cta-trap').checked) { say('ok', D().sent(email)); return; } // hidden box: only bots tick it
+    const btn = $('#cta-form button'), stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
+    btn.disabled = true; say('', D().sending);
+    const data = { access_key: SITE.formKey, subject: `Demo request from ${email}`, from_name: SITE.name, email, replyto: email, language: lang === 'sq' ? 'Albanian' : 'English' };
+    if (picked) data.vehicles = $('#calc-n').value;
+    const company = ($('#yours-name') || {}).value;
+    if (company) data.company = company.trim();
+    try {
+      const res = await fetch(SITE.formUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data), signal: stop.signal });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok || out.success === false) throw new Error(out.message || res.status);
+      say('ok', D().sent(email)); $('#cta-email').value = '';
+    } catch (err) { say('err', D().sendErr); }
+    clearTimeout(timer); btn.disabled = false;
+  });
+
+  /* ---------- Loop ---------- */
+  const clockText = () => {
+    const d = new Date();
+    $('#clock').textContent = `${T('Live')} · ${hhmm(d)}`;
+$('#p-time').textContent = $('#lock-clock').textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+  };
+  let last = performance.now(), acc = 0, noteAcc = 0, onScreen = true, slow = 0;
+  function tick(now) {
+    // If frames stay slow for about two seconds, use fewer pixels and no blur from then on.
+    if (!lite && now > 2500) {
+      const ms = now - last;
+      if (ms < 400) slow = Math.max(0, slow + (ms > 30 ? ms : -ms));
+      if (slow > 2000) { lite = true; document.documentElement.classList.add('lite'); sprites.clear(); liteHooks.forEach((f) => f()); }
+    }
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    acc += dt; noteAcc += dt;
+    if (!reduceMotion) FLEET.forEach((v) => step(v, dt));
+    updateCamera(dt);
+    if (onScreen && !reduceMotion) draw(now);
+    rp.frame(dt); gf.frame(dt); locate.frame(dt); tracker3d.frame(dt); phone.frame(dt);
+    if (acc > 0.5) {
+      acc = 0;
+      if (reduceMotion) { FLEET.forEach((v) => step(v, 0.5)); draw(now); }
+      renderLists(); clockText();
+    }
+    if (noteAcc > 10) { noteAcc = 0; notesFresh = false; renderNotes(); }
+    requestAnimationFrame(tick);
+  }
+  for (let i = 0; i < 60; i++) FLEET.forEach((v) => step(v, 0.1));
+  warm = false;
+  new ResizeObserver(resize).observe(canvas.parentElement);
+  onView(canvas, (v) => { onScreen = v; }, 0);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { artVersion++; draw(performance.now()); });
+  resize(); renderLists(); clockText();
+  langHooks.push(renderLists, renderNotes, clockText, rail.update, () => { $('#cta-msg').textContent = ''; draw(performance.now()); });
+  liteHooks.push(resize);
+  setLang(lang);
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
