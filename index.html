@@ -262,7 +262,7 @@ main[id], section[id] { scroll-margin-top: 56px; }
 .checks svg { width: 22px; height: 22px; color: var(--blue); margin-top: .1rem; }
 .phone { width: 300px; max-width: 100%; background: #1D1D1F; border-radius: 52px; padding: 11px; box-shadow: 0 50px 90px -40px rgba(0, 0, 0, .45), inset 0 0 0 1px #3A3A3C; }
 .phone-screen { position: relative; aspect-ratio: 9 / 19.2; background: #F2F2F7; border-radius: 42px; overflow: hidden; padding: 14px 16px 0; text-align: left; }
-.island { position: absolute; top: 10px; left: 50%; width: 92px; height: 27px; margin-left: -46px; background: #000; border-radius: 20px; }
+.island { z-index: 3; position: absolute; top: 10px; left: 50%; width: 92px; height: 27px; margin-left: -46px; background: #000; border-radius: 20px; }
 .statusbar { display: flex; justify-content: space-between; align-items: center; height: 26px; padding: 0 10px; font-size: .8rem; font-weight: 600; }
 .statusbar svg { width: 44px; height: 12px; }
 .app-title { font-size: 1.9rem; font-weight: 700; letter-spacing: -.035em; margin: 18px 4px 10px; }
@@ -397,6 +397,129 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
 .lite .nav { background: rgba(255, 255, 255, .96); }
 .lite .nav.over-dark { background: rgba(0, 0, 0, .94); }
 .lite .glass { background: rgba(255, 255, 255, .95); }
+
+/* ---------- Small looping pictures: they run only while on screen ---------- */
+.anim * { animation-play-state: paused !important; }
+.anim.play * { animation-play-state: running !important; }
+
+/* Numbers that show themselves */
+.stat-pic { height: 172px; margin-bottom: 1.4rem; display: grid; place-items: center; }
+.stat-pic svg { width: 190px; height: 172px; overflow: visible; }
+.stat-pic text { font: 600 11px var(--font); fill: var(--muted); }
+.pulse { transform-box: fill-box; transform-origin: center; animation: pulse 1s ease-out infinite; }
+@keyframes pulse { from { transform: scale(.35); opacity: .9; } to { transform: scale(1); opacity: 0; } }
+.second { transform-origin: 95px 86px; animation: second 60s steps(60) infinite; }
+@keyframes second { to { transform: rotate(360deg); } }
+.hours { width: 214px; display: grid; gap: 9px; }
+.hours div { position: relative; height: 40px; --cells: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 9px); -webkit-mask: var(--cells); mask: var(--cells); background: #E3E3E8; overflow: hidden; }
+.hours i { position: absolute; inset: 0; background: var(--blue); transform-origin: left; animation: hours 9s steps(72) infinite; }
+.hours div:nth-child(2) i { animation-name: hours2; }
+.hours div:nth-child(3) i { animation-name: hours3; }
+@keyframes hours { 0% { transform: scaleX(0); } 28%, 100% { transform: none; } }
+@keyframes hours2 { 0%, 28% { transform: scaleX(0); } 56%, 100% { transform: none; } }
+@keyframes hours3 { 0%, 56% { transform: scaleX(0); } 84%, 100% { transform: none; } }
+
+/* The working phone */
+.app-tabs { display: grid; gap: 6px; margin-top: 2rem; }
+.app-tabs button { position: relative; display: grid; grid-template-columns: 34px 1fr; gap: .1rem 1rem; align-items: center; padding: .95rem 1.1rem; border: 0; border-radius: 20px; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; overflow: hidden; transition: background .3s; }
+.app-tabs button:hover { background: rgba(0, 0, 0, .035); }
+.app-tabs button[aria-pressed="true"] { background: var(--white); box-shadow: 0 14px 34px -20px rgba(0, 0, 0, .35), 0 0 0 1px rgba(0, 0, 0, .06); }
+.app-tabs svg { width: 26px; height: 26px; color: var(--muted); grid-row: span 2; transition: color .3s; }
+.app-tabs button[aria-pressed="true"] svg { color: var(--blue); }
+.app-tabs b { font-size: 1.12rem; letter-spacing: -.02em; }
+.app-tabs span { font-size: .93rem; color: var(--muted); line-height: 1.35; }
+.app-tabs button::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--blue); transform: scaleX(0); transform-origin: left; }
+.app-tabs.auto button[aria-pressed="true"]::after { animation: hours 20s linear; }
+.phone-screen { padding: 0; }
+.statusbar { position: relative; z-index: 3; margin: 14px 16px 0; transition: color .3s; }
+.phone-screen[data-s="1"] .statusbar { color: #fff; }
+.phone-screen[data-s="1"] .statusbar svg { filter: invert(1); }
+.scr { position: absolute; inset: 0; padding: 40px 16px 18px; opacity: 0; visibility: hidden; transform: translateX(26px); transition: opacity .3s, transform .45s cubic-bezier(.2, .8, .2, 1), visibility 0s .3s; }
+.scr.on { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.scr h4 { margin: 18px 4px 4px; font-size: 1.5rem; line-height: 1.12; letter-spacing: -.035em; }
+.scr small { display: block; margin: 0 4px; font-size: .78rem; color: var(--muted); }
+.scr .btn { width: 100%; font-size: .92rem; padding: .85rem 1rem; }
+.lock { background: linear-gradient(165deg, color-mix(in srgb, var(--blue) 55%, #0B0B1A), #0B0B12 78%); color: #fff; text-align: center; }
+.lock .day { margin-top: 26px; font-size: .82rem; font-weight: 600; opacity: .8; }
+.lock .clock { font-size: 4.1rem; font-weight: 600; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.lock .notes { position: absolute; left: 12px; right: 12px; bottom: 20px; text-align: left; color: var(--ink); }
+.lock .note { opacity: 1; background: rgba(255, 255, 255, .92); padding: .6rem .7rem; }
+.eta { padding: 0; }
+.eta > svg { position: absolute; inset: 0; width: 100%; height: 66%; }
+.eta-card { position: absolute; left: 0; right: 0; bottom: 0; height: 40%; padding: 20px 18px; background: #fff; border-radius: 26px 26px 0 0; box-shadow: 0 -12px 30px -14px rgba(0, 0, 0, .25); }
+.eta-card strong { display: block; font-size: 1.7rem; letter-spacing: -.04em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.eta-card p { margin-top: .3rem; font-size: .82rem; color: var(--muted); }
+.eta-bar { height: 6px; margin-top: 1.1rem; border-radius: 6px; background: #E8E8ED; overflow: hidden; }
+.eta-bar i { display: block; height: 100%; background: var(--blue); border-radius: 6px; transform-origin: left; transform: scaleX(0); }
+.eta-who { display: flex; align-items: center; gap: .6rem; margin-top: 1.1rem; font-size: .82rem; font-weight: 600; }
+.pick { display: grid; gap: 8px; margin: 18px 0; }
+.pick button { display: grid; grid-template-columns: 32px 1fr 22px; gap: .7rem; align-items: center; width: 100%; padding: .7rem .8rem; border: 0; border-radius: 14px; background: #fff; color: inherit; font: 600 .88rem/1.2 var(--font); text-align: left; cursor: pointer; }
+.pick button::after { content: ""; box-sizing: border-box; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #C7C7CC; }
+.pick button[aria-pressed="true"]::after { border: 6px solid var(--blue); }
+.checkin { position: absolute; left: 16px; right: 16px; bottom: 26px; }
+.done-mark { width: 74px; height: 74px; margin: 34px auto 6px; border-radius: 50%; background: #34C759; display: grid; place-items: center; }
+.done-mark svg { width: 38px; height: 38px; }
+.checked { text-align: center; }
+
+/* Setup steps with pictures */
+.step { padding: 0; overflow: hidden; }
+.step-pic { height: 176px; background: linear-gradient(180deg, var(--blue-faint), #fff); }
+.step-pic svg { width: 100%; height: 100%; display: block; }
+.step-text { padding: .4rem clamp(1.4rem, 2.6vw, 2rem) clamp(1.6rem, 3vw, 2.2rem); }
+.step h3 { margin-top: 0; display: flex; align-items: baseline; gap: .55rem; }
+.step h3::before { content: attr(data-n); color: var(--blue); font-variant-numeric: tabular-nums; }
+.plug-in { animation: plugin 4.5s cubic-bezier(.5, 0, .2, 1) infinite; }
+@keyframes plugin { 0%, 12% { transform: translateX(-46px); } 38%, 88% { transform: none; } 100% { transform: translateX(-46px); } }
+.lit { animation: lit 4.5s infinite; }
+@keyframes lit { 0%, 38% { opacity: 0; } 42%, 88% { opacity: 1; } 94%, 100% { opacity: 0; } }
+.beam { stroke-dasharray: 4 7; animation: beam 1.2s linear infinite; }
+@keyframes beam { to { stroke-dashoffset: -22; } }
+.drive-a, .drive-b, .drive-c { animation: driveA 7s ease-in-out infinite alternate; }
+.drive-b { animation: driveB 9s ease-in-out infinite alternate; }
+.drive-c { animation: driveC 8s ease-in-out infinite alternate; }
+@keyframes driveA { to { transform: translate(74px, -22px); } }
+@keyframes driveB { to { transform: translate(18px, 48px); } }
+@keyframes driveC { to { transform: translate(-60px, 18px); } }
+
+/* Pricing: the fleet as dots */
+.plan { justify-content: flex-start; }
+.calc { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+.calc-top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.calc-top .seg { grid-template-columns: repeat(2, auto); margin: 0; background: rgba(118, 118, 128, .16); }
+.calc-top .seg button { padding: .5rem 1rem; font-size: .84rem; }
+.calc .field-row { margin-top: 0; }
+.calc .field-row output { font-size: 1.7rem; font-weight: 700; letter-spacing: -.04em; min-width: 2.2em; }
+.fleet-dots { --cell: calc(100% / 50); position: relative; aspect-ratio: 50 / 5; }
+.fleet-dots i { position: absolute; left: 0; top: 0; background: var(--blue); -webkit-mask: radial-gradient(circle, #000 33%, transparent 36%) 0 0 / var(--u) var(--u); mask: radial-gradient(circle, #000 33%, transparent 36%) 0 0 / var(--u) var(--u); }
+.fleet-dots i:first-child { inset: 0; background: #D9D9DE; }
+.calc-out dd { font-size: clamp(1.45rem, 3vw, 2.2rem); }
+@media (max-width: 720px) { .fleet-dots { aspect-ratio: 25 / 10; } }
+
+/* FAQ opens smoothly where the browser can */
+.faq { interpolate-size: allow-keywords; }
+.faq details::details-content { height: 0; opacity: 0; overflow: clip; transition: height .35s cubic-bezier(.2, .8, .2, 1), opacity .3s, content-visibility .35s allow-discrete; }
+.faq details[open]::details-content { height: auto; opacity: 1; }
+
+/* The road at the end */
+#demo { padding-bottom: 0; overflow: hidden; }
+.road { position: relative; height: 230px; margin-top: clamp(2.5rem, 6vw, 4.5rem); }
+.road::before { content: ""; position: absolute; inset: auto 0 0; height: 112px; background: #D8D8DD; }
+.road::after { content: ""; position: absolute; left: 0; right: 0; bottom: 72px; height: 3px; background: repeating-linear-gradient(90deg, #fff 0 34px, transparent 34px 68px); }
+.ride { will-change: transform; position: absolute; left: 0; bottom: 84px; width: 118px; transform: translateX(calc(var(--at) * 1vw)); animation: ride var(--t) linear infinite; animation-delay: calc(var(--t) * var(--d)); }
+.ride.near { bottom: 8px; width: 150px; z-index: 1; animation-name: rideback; }
+.ride svg { display: block; width: 100%; height: auto; overflow: visible; }
+.ride.near svg { transform: scaleX(-1); }
+.ride b { position: absolute; left: 50%; bottom: calc(100% + 7px); transform: translateX(-50%); padding: .26rem .6rem; border-radius: 980px; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .14); font: 600 .7rem/1.2 var(--font); white-space: nowrap; }
+@keyframes ride { from { transform: translateX(-170px); } to { transform: translateX(calc(100vw + 20px)); } }
+@keyframes rideback { from { transform: translateX(calc(100vw + 20px)); } to { transform: translateX(-170px); } }
+@media (max-width: 760px) { .ride { width: 92px; } .ride.near { width: 104px; } .ride:nth-child(3), .ride:nth-child(5) { display: none; } }
+@media (max-width: 820px) {
+  .app-tabs { grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 1.5rem; width: 100%; max-width: 30rem; margin-inline: auto; }
+  .app-tabs button { grid-template-columns: 24px 1fr; gap: .6rem; padding: .75rem .8rem; background: rgba(0, 0, 0, .035); border-radius: 16px; }
+  .app-tabs svg { width: 22px; height: 22px; grid-row: auto; }
+  .app-tabs b { font-size: .88rem; line-height: 1.2; }
+  .app-tabs span { display: none; }
+}
 
 /* ---------- Make it yours ---------- */
 .yours { max-width: 640px; margin: 2.4rem auto 0; display: grid; gap: 1.3rem; justify-items: center; }
@@ -579,11 +702,28 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
 
   <section class="band center">
     <div class="wrap">
-      <h2 class="h-lg">Precise to the metre.<br>Current to the second.</h2>
+      <h2 class="h-lg">Measured, not guessed.</h2>
       <div class="stats">
-        <div><div class="stat-num"><span class="n" data-to="1.5" data-dec="1">1.5</span><small> m</small></div><p class="stat-cap">Typical accuracy, using two satellite frequencies at once.</p></div>
-        <div><div class="stat-num"><span class="n" data-to="1">1</span><small> sec</small></div><p class="stat-cap">Between position updates, all day and all night.</p></div>
-        <div><div class="stat-num"><span class="n" data-to="72">72</span><small> h</small></div><p class="stat-cap">Of driving stored on the device when there's no signal.</p></div>
+        <div>
+          <div class="stat-pic anim"><svg viewBox="0 0 190 172" role="img" aria-label="The 1.5 metre circle drawn to scale inside a phone's 5 metre circle">
+            <circle cx="95" cy="86" r="82" fill="rgba(0,0,0,.025)" stroke="#B9B9C0" stroke-width="1.5" stroke-dasharray="4 5"/><text x="95" y="30" text-anchor="middle">Phone: about 5 m</text>
+            <circle class="pulse" cx="95" cy="86" r="50" fill="none" stroke="var(--blue)" stroke-width="2"/>
+            <circle cx="95" cy="86" r="25" fill="var(--blue-soft)" stroke="var(--blue)" stroke-width="2.5"/><circle cx="95" cy="86" r="5" fill="var(--blue)"/>
+          </svg></div>
+          <div class="stat-num"><span class="n" data-to="1.5" data-dec="1">1.5</span><small> m</small></div><p class="stat-cap">Typical accuracy, using two satellite frequencies at once.</p>
+        </div>
+        <div>
+          <div class="stat-pic anim"><svg viewBox="0 0 190 172" aria-hidden="true">
+            <circle cx="95" cy="86" r="76" fill="none" stroke="#C7C7CC" stroke-width="9" pathLength="120" stroke-dasharray=".5 1.5"/>
+            <circle class="pulse" cx="95" cy="86" r="58" fill="none" stroke="var(--blue)" stroke-width="3"/>
+            <g class="second"><path d="M95 86V22" stroke="var(--blue)" stroke-width="3.5" stroke-linecap="round"/></g><circle cx="95" cy="86" r="7" fill="var(--blue)"/><circle cx="95" cy="86" r="2.6" fill="#fff"/>
+          </svg></div>
+          <div class="stat-num"><span class="n" data-to="1">1</span><small> sec</small></div><p class="stat-cap">Between position updates, all day and all night.</p>
+        </div>
+        <div>
+          <div class="stat-pic anim" aria-hidden="true"><div class="hours"><div><i></i></div><div><i></i></div><div><i></i></div></div></div>
+          <div class="stat-num"><span class="n" data-to="72">72</span><small> h</small></div><p class="stat-cap">Three full days of driving, stored on the device when there's no signal.</p>
+        </div>
       </div>
     </div>
   </section>
@@ -635,15 +775,14 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
         </article>
 
         <article class="tile">
-          <h3>Geofences. <span>Draw a zone around any site. Know who arrives, leaves or lingers.</span></h3>
+          <h3>Geofences. <span>Drag the zone to any site. Know who arrives, leaves or lingers.</span></h3>
           <div class="vis">
-            <svg class="art" viewBox="0 0 300 200" role="img" aria-label="A vehicle driving through a circular zone">
+            <svg class="art" viewBox="0 0 300 200" role="img" aria-label="A vehicle driving through a circular zone" style="cursor:grab;touch-action:pan-y">
               <rect width="300" height="200" rx="18" fill="#F2F0EB"/>
               <path d="M0 130 H300 M190 0 V200" stroke="#E0DCD3" stroke-width="13"/>
               <path d="M0 130 H300 M190 0 V200" stroke="#fff" stroke-width="10"/>
               <circle id="gf-zone" cx="190" cy="100" r="62" fill="rgba(var(--blue-rgb), .08)" stroke="var(--blue)" stroke-width="2" stroke-dasharray="6 6"/>
-              <path d="M190 72 c-11 0 -19 8 -19 18 c0 14 19 32 19 32 s19 -18 19 -32 c0 -10 -8 -18 -19 -18z" fill="var(--blue)"/>
-              <circle cx="190" cy="90" r="6" fill="#fff"/>
+              <g id="gf-pin"><path d="M190 72 c-11 0 -19 8 -19 18 c0 14 19 32 19 32 s19 -18 19 -32 c0 -10 -8 -18 -19 -18z" fill="var(--blue)"/><circle cx="190" cy="90" r="6" fill="#fff"/></g>
               <g id="gf-car" transform="translate(40 130)"><circle r="10" fill="#fff"/><circle r="7" fill="var(--blue)"/></g>
             </svg>
             <div class="tile-ctrl"><span class="zone-chip" id="gf-chip"><i></i><span>Outside the zone</span></span></div>
@@ -749,17 +888,19 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
       <div>
         <p class="eyebrow">For iPhone and Android</p>
         <h2 class="h-lg">Your fleet.<br>In your pocket.</h2>
-        <p class="sub">Everything on the big screen, made for the small one. The list here is live: it shows the same six vehicles as the map above.</p>
-        <ul class="checks">
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>Push alerts for speeding, arrivals and idling</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>Share a live ETA link with a customer</li>
-          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>Drivers check in with a tap, no hardware keys</li>
-        </ul>
+        <p class="sub">Everything on the big screen, made for the small one. This phone works: pick a screen, then tap around.</p>
+        <div class="app-tabs" id="app-tabs" role="group" aria-label="Phone screens">
+          <button type="button" data-s="0" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg><b>The whole fleet, live</b><span>The same six vehicles as the map at the top.</span></button>
+          <button type="button" data-s="1" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg><b>Alerts on your lock screen</b><span>Speeding, arrivals and idling, as they happen.</span></button>
+          <button type="button" data-s="2" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><b>A live ETA for customers</b><span>Send a link. They watch the van arrive.</span></button>
+          <button type="button" data-s="3" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg><b>Drivers check in with a tap</b><span>No hardware keys to hand out or lose.</span></button>
+        </div>
       </div>
-      <div class="phone" aria-label="Phone app showing the live fleet list">
-        <div class="phone-screen">
+      <div class="phone" role="group" aria-label="Phone app">
+        <div class="phone-screen" id="phone-screen" data-s="0">
           <div class="island"></div>
           <div class="statusbar"><span id="p-time">9:41</span><svg viewBox="0 0 44 12" aria-hidden="true"><rect x="0" y="7" width="3" height="5" rx="1" fill="#1D1D1F"/><rect x="5" y="5" width="3" height="7" rx="1" fill="#1D1D1F"/><rect x="10" y="3" width="3" height="9" rx="1" fill="#1D1D1F"/><rect x="15" y="1" width="3" height="11" rx="1" fill="#1D1D1F"/><rect x="23" y="1" width="18" height="10" rx="3" fill="none" stroke="#1D1D1F" stroke-opacity=".4"/><rect x="25" y="3" width="12" height="6" rx="1.5" fill="#1D1D1F"/><rect x="42" y="4.5" width="1.6" height="3" rx=".8" fill="#1D1D1F" fill-opacity=".4"/></svg></div>
+          <div class="scr on">
           <div class="app-title">Fleet</div>
           <div class="seg" role="group" aria-label="Filter vehicles in app">
             <button type="button" data-f="all" aria-pressed="true">All</button>
@@ -768,6 +909,18 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
           </div>
           <ul class="ios-list" id="plist"></ul>
           <p class="ios-foot" id="p-foot">Updated just now</p>
+          </div>
+          <div class="scr lock"><div class="day" id="lock-day"></div><div class="clock" id="lock-clock">9:41</div><div class="notes" id="lock-notes"></div></div>
+          <div class="scr eta">
+            <svg viewBox="0 0 278 392" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="278" height="392" fill="#F2F0EB"/><ellipse cx="40" cy="250" rx="58" ry="44" fill="#D3E9C6"/><path d="M-10 130C70 120 90 190 290 170" stroke="#A9D2F2" stroke-width="18" fill="none"/><path d="M60-10V400M150-10V400M232-10V400M-10 80H290M-10 214H290M-10 300H290" stroke="#E0DCD3" stroke-width="11"/><path d="M60-10V400M150-10V400M232-10V400M-10 80H290M-10 214H290M-10 300H290" stroke="#fff" stroke-width="8"/>
+              <path id="eta-path" d="M60 330V230Q60 214 76 214H134Q150 214 150 198V96Q150 80 166 80H222" fill="none" stroke="var(--blue)" stroke-width="6" stroke-linecap="round"/><g transform="translate(228 80)"><path d="M0-34c-10 0-17 7-17 16C-17-5 0 10 0 10S17-5 17-18c0-9-7-16-17-16z" fill="#1D1D1F"/><circle cy="-18" r="6" fill="#fff"/></g><g id="eta-van"><circle r="17" fill="rgba(var(--blue-rgb),.2)"/><circle r="11" fill="#fff"/><circle r="8" fill="var(--blue)"/></g></svg>
+            <div class="eta-card"><strong id="eta-min"></strong><p id="eta-text"></p><div class="eta-bar"><i id="eta-bar"></i></div><div class="eta-who"><span class="vicon" id="eta-icon"></span><span id="eta-who"></span></div></div>
+          </div>
+          <div class="scr">
+            <div id="ci-form"><h4>Hello, Arta.</h4><small>Which vehicle are you taking today?</small><div class="pick" id="ci-pick" role="group" aria-label="Vehicle"></div></div>
+            <div class="checked" id="ci-done" hidden><div class="done-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h4 id="ci-title"></h4><small>Drive safely. Your trip starts by itself.</small></div>
+            <div class="checkin"><button class="btn btn-blue" id="ci-btn" type="button"></button></div>
+          </div>
         </div>
       </div>
     </div>
@@ -777,9 +930,9 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
     <div class="wrap">
       <h2 class="h-lg">Up and running<br>by this afternoon.</h2>
       <div class="steps">
-        <article class="step"><div class="step-n">1</div><h3>Plug it in.</h3><p>The tracker fits behind the dashboard and connects to the vehicle's power and data. About 30 minutes per vehicle.</p></article>
-        <article class="step"><div class="step-n">2</div><h3>Switch it on.</h3><p>It finds satellites in seconds and starts reporting over the built-in mobile connection. No SIM cards to buy.</p></article>
-        <article class="step"><div class="step-n">3</div><h3>Open the map.</h3><p>Sign in on any browser or phone. Your vehicles are already there, moving.</p></article>
+        <article class="step"><div class="step-pic anim"><svg viewBox="0 0 320 176" aria-hidden="true"><rect x="196" y="46" width="70" height="84" rx="16" fill="#D2D2D7"/><rect x="190" y="70" width="14" height="36" rx="4" fill="#8E8E93"/><path d="M212 66h38M212 80h38M212 94h24" stroke="#fff" stroke-width="5" stroke-linecap="round"/><g class="plug-in"><rect x="52" y="54" width="104" height="68" rx="17" fill="#2B2B2F"/><rect x="52" y="54" width="104" height="60" rx="17" fill="#44444A"/><circle cx="104" cy="84" r="11" fill="none" stroke="#8E8E93" stroke-width="2"/><circle cx="104" cy="84" r="3" fill="#FF9F0A"/><path d="M156 88h16" stroke="#2B2B2F" stroke-width="9"/><rect x="170" y="74" width="24" height="28" rx="5" fill="#1D1D1F"/><g class="lit"><circle cx="140" cy="69" r="9" fill="#34C759" opacity=".3"/><circle cx="140" cy="69" r="4" fill="#34C759"/></g></g></svg></div><div class="step-text"><h3 data-n="1">Plug it in.</h3><p>The tracker fits behind the dashboard and connects to the vehicle's power and data. About 30 minutes per vehicle.</p></div></article>
+        <article class="step"><div class="step-pic anim"><svg viewBox="0 0 320 176" aria-hidden="true"><g stroke="var(--blue)" stroke-width="2.5" fill="none" stroke-linecap="round"><path class="beam" d="M66 40L142 116"/><path class="beam" d="M160 24V112"/><path class="beam" d="M254 40L178 116"/></g><g fill="#1D1D1F"><g transform="translate(62 36) rotate(-28)"><rect x="-6" y="-8" width="12" height="16" rx="3"/><path d="M-24-5h15V5h-15zM9-5h15V5H9z" fill="var(--blue)"/></g><g transform="translate(160 20)"><rect x="-6" y="-8" width="12" height="16" rx="3"/><path d="M-24-5h15V5h-15zM9-5h15V5H9z" fill="var(--blue)"/></g><g transform="translate(258 36) rotate(28)"><rect x="-6" y="-8" width="12" height="16" rx="3"/><path d="M-24-5h15V5h-15zM9-5h15V5H9z" fill="var(--blue)"/></g></g><circle class="pulse" cx="160" cy="136" r="36" fill="none" stroke="var(--blue)" stroke-width="2"/><rect x="118" y="112" width="84" height="50" rx="14" fill="#2B2B2F"/><rect x="118" y="112" width="84" height="44" rx="14" fill="#44444A"/><circle cx="188" cy="124" r="8" fill="#34C759" opacity=".3"/><circle cx="188" cy="124" r="3.6" fill="#34C759"/></svg></div><div class="step-text"><h3 data-n="2">Switch it on.</h3><p>It finds satellites in seconds and starts reporting over the built-in mobile connection. No SIM cards to buy.</p></div></article>
+        <article class="step"><div class="step-pic anim"><svg viewBox="0 0 320 176" aria-hidden="true"><rect x="70" y="24" width="180" height="116" rx="11" fill="#1D1D1F"/><rect x="77" y="31" width="166" height="102" rx="5" fill="#F2F0EB"/><path d="M40 140h240l-10 13a8 8 0 0 1-6 3H56a8 8 0 0 1-6-3z" fill="#C7C7CC"/><ellipse cx="214" cy="54" rx="20" ry="14" fill="#D3E9C6"/><path d="M77 104C120 92 150 118 243 100" stroke="#A9D2F2" stroke-width="8" fill="none"/><path d="M77 78L243 58M128 31l22 102M196 31l-8 102" stroke="#fff" stroke-width="6"/><g fill="var(--blue)" stroke="#fff" stroke-width="3"><circle class="drive-a" cx="96" cy="76" r="7"/><circle class="drive-b" cx="131" cy="46" r="7"/><circle class="drive-c" cx="226" cy="92" r="7"/></g></svg></div><div class="step-text"><h3 data-n="3">Open the map.</h3><p>Sign in on any browser or phone. Your vehicles are already there, moving.</p></div></article>
       </div>
     </div>
   </section>
@@ -813,10 +966,12 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
         </article>
       </div>
       <div class="calc">
-        <div>
+        <div class="calc-top">
           <label for="calc-n">How many vehicles?</label>
-          <div class="field-row"><input type="range" id="calc-n" min="1" max="250" value="40"><output id="calc-n-out" for="calc-n">40</output></div>
+          <div class="seg" id="calc-plan" role="group" aria-label="Contract"><button type="button" data-y="0" aria-pressed="true">Month to month</button><button type="button" data-y="1" aria-pressed="false">3-year plan</button></div>
         </div>
+        <div class="field-row"><input type="range" id="calc-n" min="1" max="250" value="40"><output id="calc-n-out" for="calc-n">40</output></div>
+        <div class="fleet-dots" id="fleet-dots" aria-hidden="true"><i></i><i></i><i></i></div>
         <dl class="calc-out" aria-live="polite">
           <div><dt>Per month</dt><dd id="calc-m">€360</dd></div>
           <div><dt>Per year</dt><dd id="calc-y">€4,320</dd></div>
@@ -869,6 +1024,14 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
       </form>
       <p class="cta-msg" id="cta-msg" role="status"></p>
       <p class="cta-note" id="cta-note" hidden>We use your email only to answer this request.</p>
+    </div>
+    <div class="road anim" id="road" aria-hidden="true">
+      <div class="ride " style="--t:26s;--d:-0.08;--at:8" data-v="4"><b></b><svg viewBox="0 0 150 66" aria-hidden="true"><rect x="3" y="4" width="96" height="48" rx="5" fill="#FFFFFF"/><path d="M103 18h20c5 0 8 2 11 6l9 13c2 2 3 5 3 8v7H103z" fill="#3A3A3F"/><path d="M110 24h12c3 0 5 1 7 4l6 10h-25z" fill="#BFD3E4"/><g fill="#1D1D1F"><circle cx="24" cy="56" r="9"/><circle cx="46" cy="56" r="9"/><circle cx="122" cy="56" r="9"/></g><g fill="#C7C7CC"><circle cx="24" cy="56" r="4"/><circle cx="46" cy="56" r="4"/><circle cx="122" cy="56" r="4"/></g></svg></div>
+      <div class="ride " style="--t:26s;--d:-0.42;--at:42" data-v="0"><b></b><svg viewBox="0 0 118 56" aria-hidden="true"><path d="M4 12a6 6 0 0 1 6-6h62c6 0 11 2 15 7l11 13 11 4a8 8 0 0 1 5 7v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="var(--blue)"/><path d="M70 12h4c4 0 7 1 10 5l8 10H70z" fill="#BFD3E4"/><path d="M62 10v36" stroke="rgba(0,0,0,.14)" stroke-width="1.5"/><g fill="#1D1D1F"><circle cx="28" cy="47" r="9"/><circle cx="92" cy="47" r="9"/></g><g fill="#C7C7CC"><circle cx="28" cy="47" r="4"/><circle cx="92" cy="47" r="4"/></g><rect x="108" y="33" width="5" height="5" rx="2" fill="#FFD479"/></svg></div>
+      <div class="ride " style="--t:26s;--d:-0.76;--at:76" data-v="3"><b></b><svg viewBox="0 0 112 44" aria-hidden="true"><path d="M6 25c0-4 3-6 7-7l12-2 14-10c3-2 6-3 10-3h16c5 0 9 2 12 5l9 9 14 3c5 1 8 4 8 9v4a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z" fill="#3A3A3F"/><path d="M33 16l10-7c2-1 4-2 6-2h6v9zM59 7h6c4 0 6 1 9 4l5 5H59z" fill="#BFD3E4"/><g fill="#1D1D1F"><circle cx="28" cy="35" r="8"/><circle cx="84" cy="35" r="8"/></g><g fill="#C7C7CC"><circle cx="28" cy="35" r="3.5"/><circle cx="84" cy="35" r="3.5"/></g></svg></div>
+      <div class="ride near" style="--t:21s;--d:-0.2;--at:16" data-v="5"><b></b><svg viewBox="0 0 112 44" aria-hidden="true"><path d="M6 25c0-4 3-6 7-7l12-2 14-10c3-2 6-3 10-3h16c5 0 9 2 12 5l9 9 14 3c5 1 8 4 8 9v4a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z" fill="var(--blue)"/><path d="M33 16l10-7c2-1 4-2 6-2h6v9zM59 7h6c4 0 6 1 9 4l5 5H59z" fill="#BFD3E4"/><g fill="#1D1D1F"><circle cx="28" cy="35" r="8"/><circle cx="84" cy="35" r="8"/></g><g fill="#C7C7CC"><circle cx="28" cy="35" r="3.5"/><circle cx="84" cy="35" r="3.5"/></g></svg></div>
+      <div class="ride near" style="--t:21s;--d:-0.55;--at:50" data-v="1"><b></b><svg viewBox="0 0 150 66" aria-hidden="true"><rect x="3" y="4" width="96" height="48" rx="5" fill="var(--blue)"/><path d="M103 18h20c5 0 8 2 11 6l9 13c2 2 3 5 3 8v7H103z" fill="#3A3A3F"/><path d="M110 24h12c3 0 5 1 7 4l6 10h-25z" fill="#BFD3E4"/><g fill="#1D1D1F"><circle cx="24" cy="56" r="9"/><circle cx="46" cy="56" r="9"/><circle cx="122" cy="56" r="9"/></g><g fill="#C7C7CC"><circle cx="24" cy="56" r="4"/><circle cx="46" cy="56" r="4"/><circle cx="122" cy="56" r="4"/></g></svg></div>
+      <div class="ride near" style="--t:21s;--d:-0.88;--at:82" data-v="2"><b></b><svg viewBox="0 0 118 56" aria-hidden="true"><path d="M4 12a6 6 0 0 1 6-6h62c6 0 11 2 15 7l11 13 11 4a8 8 0 0 1 5 7v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="#FFFFFF"/><path d="M70 12h4c4 0 7 1 10 5l8 10H70z" fill="#BFD3E4"/><path d="M62 10v36" stroke="rgba(0,0,0,.14)" stroke-width="1.5"/><g fill="#1D1D1F"><circle cx="28" cy="47" r="9"/><circle cx="92" cy="47" r="9"/></g><g fill="#C7C7CC"><circle cx="28" cy="47" r="4"/><circle cx="92" cy="47" r="4"/></g><rect x="108" y="33" width="5" height="5" rx="2" fill="#FFD479"/></svg></div>
     </div>
   </section>
 </main>
@@ -925,14 +1088,14 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
     'No vehicles in this view.': 'Asnjë automjet në këtë pamje.', 'Live': 'Drejtpërdrejt', 'Show all vehicles': 'Shfaq të gjitha automjetet',
     'Speed': 'Shpejtësia', 'Today': 'Sot', 'Fuel': 'Karburanti',
     'Live demonstration with simulated vehicles. Select a vehicle on the map or in the list to follow it.': 'Demonstrim i drejtpërdrejtë me automjete të simuluara. Zgjidhni një automjet në hartë ose në listë për ta ndjekur.',
-    'Precise to the metre.': 'I saktë deri në metër.', 'Current to the second.': 'I përditësuar çdo sekondë.', 'sec': 'sek', 'h': 'orë',
+    'Measured, not guessed.': 'E matur, jo e hamendësuar.', 'Phone: about 5 m': 'Telefoni: rreth 5 m', 'sec': 'sek', 'h': 'orë',
     'Typical accuracy, using two satellite frequencies at once.': 'Saktësi tipike, me dy frekuenca satelitore njëkohësisht.',
     'Between position updates, all day and all night.': 'Ndërmjet përditësimeve të pozicionit, ditë e natë.',
-    "Of driving stored on the device when there's no signal.": 'Udhëtim i ruajtur në pajisje kur nuk ka sinjal.',
+    "Three full days of driving, stored on the device when there's no signal.": 'Tri ditë të plota udhëtimi, të ruajtura në pajisje kur nuk ka sinjal.',
     'Everything you need.': 'Gjithçka që ju nevojitet.', "Nothing you don't.": 'Asgjë më tepër.',
     'Route replay.': 'Riprodhimi i rrugës.', 'Rewind any day and watch exactly where each vehicle went, and how fast.': 'Kthehuni te çdo ditë dhe shihni saktësisht ku shkoi secili automjet dhe me çfarë shpejtësie.',
     'Alerts.': 'Njoftimet.', 'Only the ones that matter, the moment they happen.': 'Vetëm ato që kanë rëndësi, në çastin kur ndodhin.',
-    'Geofences.': 'Zonat gjeografike.', 'Draw a zone around any site. Know who arrives, leaves or lingers.': 'Vizatoni një zonë rreth çdo lokacioni. Dini kush mbërrin, kush largohet e kush vonohet.',
+    'Geofences.': 'Zonat gjeografike.', 'Drag the zone to any site. Know who arrives, leaves or lingers.': 'Tërhiqeni zonën te çdo lokacion. Dini kush mbërrin, kush largohet e kush vonohet.',
     'Outside the zone': 'Jashtë zonës', 'Zone size': 'Madhësia e zonës',
     'Driver scores.': 'Vlerësimi i shoferëve.', 'Fair, clear feedback every week.': 'Vlerësim i drejtë dhe i qartë çdo javë.', 'Score': 'Pikët',
     'Smooth braking': 'Frenim i butë', 'Speed limits': 'Kufijtë e shpejtësisë', 'Low idling': 'Pak ralanti',
@@ -947,10 +1110,10 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
     'dust-tight, waterproof to 1 m': 'i mbrojtur nga pluhuri dhe uji deri në 1 m', '−40 to 85 °C': '−40 deri 85 °C', 'operating range': 'temperatura e punës',
     'dual-band GPS, Galileo, GLONASS, BeiDou': 'GPS me dy breza, Galileo, GLONASS, BeiDou', 'with automatic 2G fallback': 'me kalim automatik në 2G',
     'For iPhone and Android': 'Për iPhone dhe Android', 'Your fleet.': 'Flota juaj.', 'In your pocket.': 'Në xhepin tuaj.',
-    'Everything on the big screen, made for the small one. The list here is live: it shows the same six vehicles as the map above.': 'Gjithçka nga ekrani i madh, e përshtatur për të voglin. Lista këtu është e drejtpërdrejtë: tregon të njëjtat gjashtë automjete si harta më lart.',
-    'Push alerts for speeding, arrivals and idling': 'Njoftime për tejkalim shpejtësie, mbërritje dhe qëndrim në ralanti',
-    'Share a live ETA link with a customer': 'Ndani me klientin një link me kohën e mbërritjes',
-    'Drivers check in with a tap, no hardware keys': 'Shoferët identifikohen me një prekje, pa çelësa fizikë',
+    'Everything on the big screen, made for the small one. This phone works: pick a screen, then tap around.': 'Gjithçka nga ekrani i madh, e përshtatur për të voglin. Ky telefon punon: zgjidhni një ekran dhe provojeni.',
+    'The whole fleet, live': 'E gjithë flota, drejtpërdrejt',
+    'A live ETA for customers': 'Koha e mbërritjes për klientët',
+    'Drivers check in with a tap': 'Shoferët identifikohen me një prekje',
     'Updated just now': 'Përditësuar tani',
     'Replay of a delivery route with three numbered stops and a speed chart below': 'Riprodhim i një rruge dërgese me tri ndalesa të numëruara dhe grafik shpejtësie', 'Live notifications from the demo fleet': 'Njoftime të drejtpërdrejta nga flota demo', 'A vehicle driving through a circular zone': 'Një automjet që kalon nëpër një zonë rrethore', 'Idle minutes per vehicle per day': 'Minuta në ralanti për automjet në ditë', 'The tracker, separating into lid, antenna, circuit board, battery and base': 'Pajisja e ndarë në kapak, antenë, pllakë elektronike, bateri dhe bazë', 'Three satellites measure their distance to a van, and the circles meet at its position on the map': 'Tre satelitë matin largësinë deri te një furgon dhe rrathët takohen në pozicionin e tij në hartë', 'Step': 'Hapi',
     'How GPS works': 'Si funksionon GPS-i', 'One satellite.': 'Një satelit.', 'It sends the time. The tracker works out how far away it is, so the van is somewhere on this circle.': 'Sateliti dërgon kohën. Pajisja llogarit sa larg është ai, prandaj furgoni ndodhet diku në këtë rreth.',
@@ -996,11 +1159,15 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
     'Company name': 'Emri i kompanisë', 'Colour': 'Ngjyra', 'See it from the top': 'Shiheni nga fillimi', 'Copy link': 'Kopjo linkun', 'Reset': 'Rikthe', 'Make it yours': 'Bëjeni tuajën',
     'Link copied. Anyone who opens it sees your version.': 'Linku u kopjua. Kushdo që e hap e sheh versionin tuaj.', 'Copy this link:': 'Kopjoni këtë link:',
     'Blue': 'E kaltër', 'Green': 'E gjelbër', 'Red': 'E kuqe', 'Orange': 'Portokalli', 'Purple': 'Vjollcë', 'Black': 'E zezë', 'Any colour': 'Ngjyrë tjetër',
+    'The same six vehicles as the map at the top.': 'Të njëjtat gjashtë automjete si në hartën në krye.', 'Alerts on your lock screen': 'Njoftime në ekranin e kyçur', 'Speeding, arrivals and idling, as they happen.': 'Tejkalime, mbërritje dhe ralanti, në çastin që ndodhin.',
+    'Send a link. They watch the van arrive.': 'Dërgoni një link. Ata e shohin furgonin duke mbërritur.', 'No hardware keys to hand out or lose.': 'Pa çelësa për t’i ndarë apo humbur.', 'Phone screens': 'Ekranet e telefonit',
+    'Hello, Arta.': 'Përshëndetje, Arta.', 'Which vehicle are you taking today?': 'Cilin automjet e merrni sot?', 'Drive safely. Your trip starts by itself.': 'Rrugë të mbarë. Udhëtimi fillon vetë.', 'Vehicle': 'Automjeti',
+    'Month to month': 'Muaj pas muaji', '3-year plan': 'Plan 3-vjeçar', 'Contract': 'Kontrata', "The 1.5 metre circle drawn to scale inside a phone's 5 metre circle": 'Rrethi prej 1.5 metrash në shkallë, brenda rrethit prej 5 metrash të telefonit',
     // labels for screen readers
     'Home': 'Ballina', 'Main': 'Kryesore', 'Live map of six vehicles moving around Prishtina': 'Hartë e drejtpërdrejtë me gjashtë automjete që lëvizin nëpër Prishtinë',
     'Fleet list': 'Lista e flotës', 'Filter vehicles': 'Filtroni automjetet', 'Play replay': 'Luaj riprodhimin', 'Pause replay': 'Ndal riprodhimin', 'Replay time': 'Koha e riprodhimit',
     'Choose a driver': 'Zgjidhni shoferin', 'Choose week': 'Zgjidhni javën', 'Integrations': 'Integrimet',
-    'Phone app showing the live fleet list': 'Aplikacioni në telefon me listën e flotës', 'Filter vehicles in app': 'Filtroni automjetet në aplikacion',
+    'Phone app': 'Aplikacioni në telefon', 'Filter vehicles in app': 'Filtroni automjetet në aplikacion',
     'Language': 'Gjuha', 'Page route': 'Rruga nëpër faqe', 'Go to': 'Shko te', 'Start': 'Fillimi',
     // dynamic
     'Ring Road': 'Unazë', 'the Boulevard': 'Bulevard', 'North Avenue': 'Rrugën Veriore', 'Arbëria streets': 'rrugët e Arbërisë', 'Dardania streets': 'rrugët e Dardanisë',
@@ -1025,6 +1192,8 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
       idleCap: (a) => `Average ${a} idle minutes per vehicle per day. Example data.`, idleAria: (d, v) => `${d}: ${v} idle minutes`,
       emailErr: 'Enter a work email, like name@company.com.', emailOk: (e) => `Thanks. We'd reply to ${e} within a day. This is a demo page, so nothing was sent.`,
       sending: 'Sending…', sent: (e) => `Thanks. Your request is in, and we'll reply to ${e}.`, sendErr: "That didn't go through. Check your connection and try again.",
+      etaIn: (m) => `Arriving in ${m} min`, etaSub: 'Your delivery is on its way.', etaHere: 'Your van is here.', etaHereSub: 'Delivered to your door.',
+      ciIn: (v) => `Check in to ${v}`, ciOut: 'Check out', ciDone: (v, t) => `${v} is yours since ${t}.`,
       N: 'N', E: 'E',
     },
     sq: {
@@ -1043,6 +1212,8 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
       idleCap: (a) => `Mesatarisht ${a} minuta në ralanti për automjet në ditë. Të dhëna shembull.`, idleAria: (d, v) => `${d}: ${v} minuta në ralanti`,
       emailErr: 'Shkruani emailin e punës, p.sh. emri@kompania.com.', emailOk: (e) => `Faleminderit. Do t’i përgjigjeshim ${e} brenda një dite. Kjo është faqe demo, prandaj asgjë nuk u dërgua.`,
       sending: 'Duke dërguar…', sent: (e) => `Faleminderit. Kërkesa juaj u dërgua dhe do t’ju përgjigjemi në ${e}.`, sendErr: 'Nuk u dërgua. Kontrolloni internetin dhe provoni përsëri.',
+      etaIn: (m) => `Mbërrin për ${m} min`, etaSub: 'Dërgesa juaj është në rrugë.', etaHere: 'Furgoni juaj mbërriti.', etaHereSub: 'Dërgesa është te dera juaj.',
+      ciIn: (v) => `Merr ${v}`, ciOut: 'Përfundo ndërrimin', ciDone: (v, t) => `${v} është te ju që nga ora ${t}.`,
       N: 'V', E: 'L',
     },
   };
@@ -1055,7 +1226,7 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
   const I18N_TEXT = [], I18N_ATTR = [];
   (function collect() {
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
-      acceptNode: (n) => (n.parentElement.closest('script, style, pre, svg, #vlist, #plist, #notes, #bars') ? NodeFilter.FILTER_REJECT : (SQ[n.nodeValue.trim()] ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP)),
+      acceptNode: (n) => (n.parentElement.closest('script, style, pre, #vlist, #plist, #notes, #bars') ? NodeFilter.FILTER_REJECT : (SQ[n.nodeValue.trim()] ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP)),
     });
     while (walker.nextNode()) I18N_TEXT.push([walker.currentNode, walker.currentNode.nodeValue]);
     $$('[aria-label], [placeholder]').forEach((el) => ['aria-label', 'placeholder'].forEach((a) => { const v = el.getAttribute(a); if (v && SQ[v]) I18N_ATTR.push([el, a, v]); }));
@@ -1431,6 +1602,7 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
   const ago = (t) => { const s = (Date.now() - t) / 1000; return s < 10 ? D().now : s < 60 ? D().sAgo(Math.round(s)) : D().mAgo(Math.round(s / 60)); };
   function renderNotes() {
     $('#notes').innerHTML = notes.map((n, i) => { const [title, body] = n.f(); return `<div class="note${i === 0 && notesFresh ? ' new' : ''}"><span class="note-icon">${NOTE_ICON}</span><div><div class="note-top"><span>${esc(SITE.name)}</span><span>${ago(n.t)}</span></div><div class="note-title">${title}</div><div class="note-body">${body}</div></div></div>`; }).join('');
+    $('#lock-notes').innerHTML = $('#notes').innerHTML;
     notesFresh = false;
   }
   function notify(f) {
@@ -1500,7 +1672,16 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
   const gf = (() => {
     const zone = $('#gf-zone'), car = $('#gf-car'), chip = $('#gf-chip'), chipText = chip.querySelector('span');
     let x = 40, r = 62, inside = false, arrived = '', inView = false;
-    const size = $('#gf-size');
+    const size = $('#gf-size'), svg = zone.ownerSVGElement, pin = $('#gf-pin');
+    let zx = 190, zy = 100, held = false;
+    const moveTo = (e) => {
+      const b = svg.getBoundingClientRect();
+      zx = Math.max(30, Math.min(270, (e.clientX - b.left) / b.width * 300)); zy = Math.max(30, Math.min(170, (e.clientY - b.top) / b.height * 200));
+      zone.setAttribute('cx', zx); zone.setAttribute('cy', zy); pin.setAttribute('transform', `translate(${zx - 190} ${zy - 100})`); update();
+    };
+    svg.addEventListener('pointerdown', (e) => { held = true; svg.setPointerCapture(e.pointerId); moveTo(e); });
+    svg.addEventListener('pointermove', (e) => { if (held) moveTo(e); });
+    for (const n of ['pointerup', 'pointercancel']) svg.addEventListener(n, () => { held = false; });
     let evt = null;
     const chipLabel = () => { chipText.textContent = evt ? (evt[0] === 'in' ? D().gfIn(vname(FLEET[0]), evt[1]) : D().gfOut(vname(FLEET[0]), evt[1])) : T('Outside the zone'); };
     langHooks.push(chipLabel);
@@ -1509,7 +1690,7 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
     onView(car.closest('svg'), (v) => { inView = v; });
     function update() {
       car.setAttribute('transform', `translate(${x.toFixed(1)} 130)`);
-      const now = Math.hypot(x - 190, 130 - 100) < r;
+      const now = Math.hypot(x - zx, 130 - zy) < r;
       if (now !== inside) {
         inside = now;
         chip.classList.toggle('in', inside);
@@ -1868,9 +2049,79 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
     $('#calc-n-out').textContent = n;
     $('#calc-m').textContent = eur.format(n * SITE.monthly);
     $('#calc-y').textContent = eur.format(n * SITE.monthly * 12);
-    $('#calc-t').textContent = eur.format(n * SITE.tracker);
+    $('#calc-t').textContent = eur.format(years ? 0 : n * SITE.tracker);
   }
-  $('#calc-n').addEventListener('input', calc); calc();
+  let years = 0;
+  function dots() {
+    const el = $('#fleet-dots'), n = +$('#calc-n').value, cols = el.clientWidth && el.clientWidth / el.clientHeight < 5 ? 25 : 50, u = el.clientWidth / cols, full = Math.floor(n / cols);
+    el.style.setProperty('--u', u + 'px');
+    el.children[1].style.cssText = `width:100%;height:${full * u}px`;
+    el.children[2].style.cssText = `top:${full * u}px;width:${(n % cols) * u}px;height:${u}px`;
+  }
+  $('#calc-n').addEventListener('input', () => { calc(); dots(); }); calc();
+  $('#calc-plan').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    years = +b.dataset.y;
+    $$('#calc-plan button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    calc();
+  });
+  new ResizeObserver(dots).observe($('#fleet-dots'));
+
+  /* ---------- Looping pictures run only while visible ---------- */
+  $$('.anim').forEach((el) => onView(el, (v) => el.classList.toggle('play', v), 0));
+  langHooks.push(() => $$('#road .ride').forEach((r) => { r.querySelector('b').textContent = vname(FLEET[+r.dataset.v]); }));
+
+  /* ---------- The phone: four screens ---------- */
+  const SQ_DAYS = ['E diel', 'E hënë', 'E martë', 'E mërkurë', 'E enjte', 'E premte', 'E shtunë'];
+  const SQ_MONTHS = ['janar', 'shkurt', 'mars', 'prill', 'maj', 'qershor', 'korrik', 'gusht', 'shtator', 'tetor', 'nëntor', 'dhjetor'];
+  const phone = (() => {
+    const box = $('#phone-screen'), tabs = $('#app-tabs'), scr = [...box.querySelectorAll('.scr')], btns = [...tabs.children];
+    const pathEl = $('#eta-path'), len = pathEl.getTotalLength(), van = $('#eta-van'), bar = $('#eta-bar');
+    let cur = 0, auto = !reduceMotion, seen = false, since = 0, u = 0.12, hold = 0, mins = -1, pick = 0, inAt = '';
+    function show(i) {
+      cur = i; since = performance.now(); box.dataset.s = i;
+      scr.forEach((x, k) => x.classList.toggle('on', k === i));
+      btns.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
+    }
+    const stop = () => { auto = false; tabs.classList.remove('auto'); };
+    tabs.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { stop(); show(+b.dataset.s); } });
+    box.addEventListener('pointerdown', stop); box.addEventListener('focusin', stop);
+    // live ETA
+    function eta() {
+      const p = pathEl.getPointAtLength(len * u), m = Math.ceil(12 * (1 - u));
+      van.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`); bar.style.transform = `scaleX(${u.toFixed(3)})`;
+      if (m === mins) return;
+      mins = m;
+      $('#eta-min').textContent = m ? D().etaIn(m) : D().etaHere;
+      $('#eta-text').textContent = m ? D().etaSub : D().etaHereSub;
+    }
+    // driver check-in
+    $('#ci-pick').innerHTML = [0, 1, 3].map((k, i) => `<button type="button" data-k="${k}" aria-pressed="${!i}"><span class="vicon">${ICONS[FLEET[k].kind]}</span><span></span></button>`).join('');
+    $('#ci-pick').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick = +b.dataset.k; text(); });
+    $('#ci-btn').addEventListener('click', () => { inAt = inAt ? '' : hhmm(); text(); });
+    function text() {
+      $$('#ci-pick button').forEach((b) => { b.lastElementChild.textContent = vname(FLEET[+b.dataset.k]); b.setAttribute('aria-pressed', String(+b.dataset.k === pick)); });
+      $('#ci-form').hidden = !!inAt; $('#ci-done').hidden = !inAt;
+      $('#ci-title').textContent = D().ciDone(vname(FLEET[pick]), inAt);
+      $('#ci-btn').textContent = inAt ? D().ciOut : D().ciIn(vname(FLEET[pick]));
+      $('#eta-icon').innerHTML = ICONS.Van; $('#eta-who').textContent = `${vname(FLEET[0])} · ${FLEET[0].driver}`;
+      const day = new Date(); // Albanian names are written out because some browsers lack them
+      $('#lock-day').textContent = lang === 'sq' ? `${SQ_DAYS[day.getDay()]}, ${day.getDate()} ${SQ_MONTHS[day.getMonth()]}` : day.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+      mins = -1; eta();
+    }
+    langHooks.push(text);
+    onView($('#phone-screen'), (v) => { if (v && !seen) since = performance.now(); seen = v; tabs.classList.toggle('auto', v && auto); }, 0.5);
+    return {
+      frame(dt) {
+        if (!seen) return;
+        if (auto && performance.now() - since > 5600) show // real time, to match the progress bar
+         ((cur + 1) % 4);
+        if (cur !== 2 || reduceMotion) return;
+        if (u >= 1) { hold += dt; if (hold > 2.6) { hold = 0; u = 0; } } else u = Math.min(1, u + dt / 13);
+        eta();
+      },
+    };
+  })();
 
   /* ---------- Count-up numbers ---------- */
   $$('.stat-num .n').forEach((el) => {
@@ -1902,7 +2153,7 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
       if (!en.isIntersecting) return;
       navLinks.forEach((a) => a.setAttribute('aria-current', String(a.getAttribute('href') === '#' + en.target.id)));
     }), { rootMargin: '-45% 0px -50% 0px' });
-    navLinks.forEach((a) => { const s = $(a.getAttribute('href')); if (s) nio.observe(s); });
+    $$('main > section').forEach((s) => nio.observe(s)); // sections without a link clear the highlight
   }
 
   /* ---------- Site-wide GPS layer: globes, satellites and pings that travel with the scroll ---------- */
@@ -2147,7 +2398,7 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
   const clockText = () => {
     const d = new Date();
     $('#clock').textContent = `${T('Live')} · ${hhmm(d)}`;
-    $('#p-time').textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+$('#p-time').textContent = $('#lock-clock').textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
   };
   let last = performance.now(), acc = 0, noteAcc = 0, onScreen = true, slow = 0;
   function tick(now) {
@@ -2162,7 +2413,7 @@ footer { background: var(--grey-bg); border-top: 1px solid var(--line); padding-
     if (!reduceMotion) FLEET.forEach((v) => step(v, dt));
     updateCamera(dt);
     if (onScreen && !reduceMotion) draw(now);
-    rp.frame(dt); gf.frame(dt); locate.frame(dt); tracker3d.frame(dt);
+    rp.frame(dt); gf.frame(dt); locate.frame(dt); tracker3d.frame(dt); phone.frame(dt);
     if (acc > 0.5) {
       acc = 0;
       if (reduceMotion) { FLEET.forEach((v) => step(v, 0.5)); draw(now); }
